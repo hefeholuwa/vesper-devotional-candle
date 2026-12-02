@@ -6,6 +6,7 @@ interface CandleCanvasProps {
   color: CandleColorId;
   surface: PlatformSurface;
   isLit: boolean;
+  breathPacer: boolean;
   burnProgress: number; // 0 (fresh) to 1 (consumed)
   remainingSeconds: number;
   onIgniteOrExtinguish: () => void;
@@ -50,6 +51,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
   color,
   surface,
   isLit,
+  breathPacer,
   burnProgress,
   remainingSeconds,
   onIgniteOrExtinguish,
@@ -61,6 +63,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     color,
     surface,
     isLit,
+    breathPacer,
     burnProgress,
     remainingSeconds,
     ignition: isLit ? 1 : 0,
@@ -69,6 +72,14 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     windTarget: 0,
     windCurrent: 0,
     tiltWind: 0,
+    dragMatch: {
+      active: false,
+      x: 0,
+      y: 0,
+      startX: 0,
+      startY: 0,
+      moved: false,
+    },
     smoke: [] as SmokeParticle[],
     motes: [] as DustMote[],
   });
@@ -101,9 +112,10 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     s.color = color;
     s.surface = surface;
     s.isLit = isLit;
+    s.breathPacer = breathPacer;
     s.burnProgress = burnProgress;
     s.remainingSeconds = remainingSeconds;
-  }, [color, surface, isLit, burnProgress, remainingSeconds]);
+  }, [color, surface, isLit, breathPacer, burnProgress, remainingSeconds]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -230,9 +242,24 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
       const flameReveal = Math.max(0, Math.min(1, (s.ignition - 0.32) / 0.52));
       const roomGlow = Math.max(0, Math.min(1, (s.ignition - 0.45) / 0.55)) * endTaper;
 
+      // Quiet Breath Pacer: 14s cycle (4s inhale -> 2s hold -> 6s exhale -> 2s rest)
+      let breathMod = 1;
+      if (s.breathPacer && roomGlow > 0.1) {
+        const cycle = t % 14;
+        if (cycle < 4) {
+          breathMod = 0.84 + (cycle / 4) * 0.32;
+        } else if (cycle < 6) {
+          breathMod = 1.16;
+        } else if (cycle < 12) {
+          breathMod = 1.16 - ((cycle - 6) / 6) * 0.32;
+        } else {
+          breathMod = 0.84;
+        }
+      }
+
       // 1. Multi-octave Volumetric Room Illumination
       if (roomGlow > 0.01) {
-        const bloomR = Math.max(w, h) * 0.68 * flicker;
+        const bloomR = Math.max(w, h) * 0.68 * flicker * breathMod;
         const bloom = ctx.createRadialGradient(
           cx + sway * 0.35,
           wickTopY - 24,
@@ -241,7 +268,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
           wickTopY - 8,
           bloomR,
         );
-        bloom.addColorStop(0, `rgba(255, 218, 148, ${0.28 * roomGlow})`);
+        bloom.addColorStop(0, `rgba(255, 218, 148, ${0.28 * roomGlow * breathMod})`);
         bloom.addColorStop(0.22, variation.ambientTint.replace(/[\d.]+\)$/, `${0.22 * roomGlow})`));
         bloom.addColorStop(0.55, `rgba(88, 44, 12, ${0.09 * roomGlow})`);
         bloom.addColorStop(1, 'rgba(8, 7, 6, 0)');
@@ -392,6 +419,35 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
         }
       }
 
+      // 8. Interactive Swipe-to-Light Matchstick when dragging while unlit
+      if (!s.isLit && s.dragMatch.active && s.dragMatch.moved) {
+        const mx = s.dragMatch.x;
+        const my = s.dragMatch.y;
+        ctx.save();
+        ctx.strokeStyle = '#8E6A47';
+        ctx.lineWidth = 3.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + 58, my + 20);
+        ctx.stroke();
+
+        ctx.fillStyle = '#2B1B15';
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        const mg = ctx.createRadialGradient(mx, my - 5, 1, mx, my - 5, 18);
+        mg.addColorStop(0, 'rgba(255, 242, 190, 0.98)');
+        mg.addColorStop(0.45, 'rgba(255, 152, 46, 0.65)');
+        mg.addColorStop(1, 'rgba(255, 100, 20, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(mx, my - 5, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       rafId = requestAnimationFrame(render);
     };
 
@@ -403,9 +459,43 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     };
   }, []);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!stateRef.current.isLit) return;
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (stateRef.current.isLit) return;
     const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    stateRef.current.dragMatch = {
+      active: true,
+      x,
+      y,
+      startX: x,
+      startY: y,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!stateRef.current.isLit) {
+      const dm = stateRef.current.dragMatch;
+      if (!dm.active) return;
+      dm.x = e.clientX - rect.left;
+      dm.y = e.clientY - rect.top;
+      if (Math.hypot(dm.x - dm.startX, dm.y - dm.startY) > 12) {
+        dm.moved = true;
+      }
+      if (dm.moved) {
+        const { wickTopY } = getCandleGeometry(rect.height, stateRef.current.burnProgress);
+        const distToWick = Math.hypot(dm.x - rect.width / 2, dm.y - wickTopY);
+        if (distToWick < 46) {
+          dm.active = false;
+          dm.moved = false;
+          onIgniteOrExtinguish();
+        }
+      }
+      return;
+    }
+
     const relX = e.clientX - rect.left - rect.width / 2;
     const relY = e.clientY - rect.top - rect.height * 0.42;
     const dist = Math.hypot(relX, relY);
@@ -415,11 +505,23 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     }
   };
 
+  const handlePointerUp = () => {
+    stateRef.current.dragMatch.active = false;
+    stateRef.current.dragMatch.moved = false;
+  };
+
   return (
     <canvas
       ref={canvasRef}
-      onClick={onIgniteOrExtinguish}
+      onClick={() => {
+        if (!stateRef.current.dragMatch.moved) {
+          onIgniteOrExtinguish();
+        }
+      }}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       role="button"
       tabIndex={0}
       aria-label={isLit ? 'Extinguish candle' : 'Light candle'}

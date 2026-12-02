@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Flame,
   Volume2,
@@ -25,13 +25,16 @@ import {
   CandleColorId,
   ScriptureTheme,
   SoundEnvironment,
+  VigilHistoryItem,
   VigilState,
 } from './types/devotional';
 import {
   computeBurnProgress,
   formatRemainingTime,
   getRemainingSeconds,
+  loadVigilHistory,
   loadVigilState,
+  saveVigilHistory,
   saveVigilState,
 } from './utils/storage';
 
@@ -39,6 +42,7 @@ const WELCOMED_KEY = 'vesper_welcomed_v1';
 
 export function App() {
   const [vigil, setVigil] = useState<VigilState>(() => loadVigilState());
+  const [history, setHistory] = useState<VigilHistoryItem[]>(() => loadVigilHistory());
   const [showWelcome, setShowWelcome] = useState<boolean>(() => {
     try {
       return localStorage.getItem(WELCOMED_KEY) !== '1';
@@ -57,13 +61,18 @@ export function App() {
   const [scriptureIndex, setScriptureIndex] = useState(0);
   const [meditationEndAt, setMeditationEndAt] = useState<number | null>(null);
   const [meditationDone, setMeditationDone] = useState(false);
+  const lastChimeStepRef = useRef<number>(0);
 
   const { supported: wakeLockSupported } = useWakeLock(keepAwake, vigil.isLit);
 
-  // Persist vigil state across refreshes
+  // Persist vigil state & history across refreshes
   useEffect(() => {
     saveVigilState(vigil);
   }, [vigil]);
+
+  useEffect(() => {
+    saveVigilHistory(history);
+  }, [history]);
 
   // Sync Web Audio engine (never auto-plays without user interaction)
   useEffect(() => {
@@ -79,7 +88,7 @@ export function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // 1-second tick for accurate timestamp-based burn & optional meditation timer
+  // 1-second tick for accurate timestamp-based burn, interval chimes, & meditation timer
   useEffect(() => {
     if (!vigil.isLit && meditationEndAt === null) return;
 
@@ -93,7 +102,26 @@ export function App() {
           vigil.durationMinutes,
           current,
         );
+
+        // Optional interval sanctuary chime
+        if (vigil.chimeIntervalMinutes > 0 && remaining > 0) {
+          const elapsedMinutes = Math.floor((current - vigil.litAt) / 60000);
+          const step = Math.floor(elapsedMinutes / vigil.chimeIntervalMinutes);
+          if (step > lastChimeStepRef.current) {
+            lastChimeStepRef.current = step;
+            sanctuaryAudio.playBellChime();
+          }
+        }
+
         if (remaining <= 0) {
+          const completedItem: VigilHistoryItem = {
+            id: `vigil-${current}`,
+            color: vigil.color,
+            durationMinutes: vigil.durationMinutes,
+            dedication: vigil.dedication.trim(),
+            completedAt: current,
+          };
+          setHistory((prev) => [completedItem, ...prev]);
           setVigil((prev) => ({
             ...prev,
             isLit: false,
@@ -113,7 +141,16 @@ export function App() {
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [vigil.isLit, vigil.litAt, vigil.durationMinutes, vigil.audioEnabled, meditationEndAt]);
+  }, [
+    vigil.isLit,
+    vigil.litAt,
+    vigil.durationMinutes,
+    vigil.color,
+    vigil.dedication,
+    vigil.chimeIntervalMinutes,
+    vigil.audioEnabled,
+    meditationEndAt,
+  ]);
 
   const handleDismissWelcome = () => {
     try {
@@ -142,6 +179,7 @@ export function App() {
 
   const handleLightCandle = useCallback(() => {
     const ts = Date.now();
+    lastChimeStepRef.current = 0;
     setNow(ts);
     setVigil((prev) => ({
       ...prev,
@@ -236,7 +274,7 @@ export function App() {
 
   return (
     <main
-      className={`sanctuary-shell ${vigil.isLit ? 'is-lit' : ''} ${
+      className={`sanctuary-shell mood-${vigil.roomMood} ${vigil.isLit ? 'is-lit' : ''} ${
         isQuietMode ? 'is-quiet' : ''
       }`}
     >
@@ -248,6 +286,7 @@ export function App() {
           color={vigil.color}
           surface={vigil.surface}
           isLit={vigil.isLit}
+          breathPacer={vigil.breathPacer}
           burnProgress={burnProgress}
           remainingSeconds={remainingSeconds}
           onIgniteOrExtinguish={handleToggleCandle}
@@ -432,6 +471,16 @@ export function App() {
         onChangeVolume={(volume) => setVigil((prev) => ({ ...prev, volume }))}
         surface={vigil.surface}
         onSelectSurface={(surface) => setVigil((prev) => ({ ...prev, surface }))}
+        roomMood={vigil.roomMood}
+        onSelectRoomMood={(roomMood) => setVigil((prev) => ({ ...prev, roomMood }))}
+        breathPacer={vigil.breathPacer}
+        onToggleBreathPacer={() =>
+          setVigil((prev) => ({ ...prev, breathPacer: !prev.breathPacer }))
+        }
+        chimeIntervalMinutes={vigil.chimeIntervalMinutes}
+        onSelectChimeInterval={(chimeIntervalMinutes) =>
+          setVigil((prev) => ({ ...prev, chimeIntervalMinutes }))
+        }
         showTimer={vigil.showTimer}
         onToggleShowTimer={() =>
           setVigil((prev) => ({ ...prev, showTimer: !prev.showTimer }))
@@ -454,6 +503,8 @@ export function App() {
         onChangeDedication={(dedication) =>
           setVigil((prev) => ({ ...prev, dedication }))
         }
+        history={history}
+        onClearHistory={() => setHistory([])}
       />
     </main>
   );

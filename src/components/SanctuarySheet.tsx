@@ -1,7 +1,30 @@
 import React from 'react';
-import { X, Volume2, VolumeX, BookOpen, Timer, Eye, Sun, Heart } from 'lucide-react';
-import { PlatformSurface, ScriptureTheme, SoundEnvironment } from '../types/devotional';
-import { SCRIPTURE_PASSAGES, SCRIPTURE_THEMES, SOUND_ENVIRONMENTS } from '../data/candles';
+import {
+  X,
+  Volume2,
+  VolumeX,
+  BookOpen,
+  Timer,
+  Eye,
+  Sun,
+  Heart,
+  Wind,
+  History,
+} from 'lucide-react';
+import {
+  ChimeIntervalMinutes,
+  PlatformSurface,
+  RoomMood,
+  ScriptureTheme,
+  SoundEnvironment,
+  VigilHistoryItem,
+} from '../types/devotional';
+import {
+  CANDLE_VARIATIONS,
+  SCRIPTURE_PASSAGES,
+  SCRIPTURE_THEMES,
+  SOUND_ENVIRONMENTS,
+} from '../data/candles';
 
 interface SanctuarySheetProps {
   isOpen: boolean;
@@ -14,6 +37,12 @@ interface SanctuarySheetProps {
   onChangeVolume: (vol: number) => void;
   surface: PlatformSurface;
   onSelectSurface: (surface: PlatformSurface) => void;
+  roomMood: RoomMood;
+  onSelectRoomMood: (mood: RoomMood) => void;
+  breathPacer: boolean;
+  onToggleBreathPacer: () => void;
+  chimeIntervalMinutes: ChimeIntervalMinutes;
+  onSelectChimeInterval: (minutes: ChimeIntervalMinutes) => void;
   showTimer: boolean;
   onToggleShowTimer: () => void;
   showScripture: boolean;
@@ -29,6 +58,8 @@ interface SanctuarySheetProps {
   onToggleKeepAwake: () => void;
   dedication: string;
   onChangeDedication: (value: string) => void;
+  history: VigilHistoryItem[];
+  onClearHistory: () => void;
 }
 
 export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
@@ -42,6 +73,12 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   onChangeVolume,
   surface,
   onSelectSurface,
+  roomMood,
+  onSelectRoomMood,
+  breathPacer,
+  onToggleBreathPacer,
+  chimeIntervalMinutes,
+  onSelectChimeInterval,
   showTimer,
   onToggleShowTimer,
   showScripture,
@@ -57,6 +94,8 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   onToggleKeepAwake,
   dedication,
   onChangeDedication,
+  history,
+  onClearHistory,
 }) => {
   if (!isOpen) return null;
 
@@ -193,7 +232,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
             )}
           </section>
 
-          {/* Prayer & Meditation Timer */}
+          {/* Prayer & Meditation Timer + Interval Chimes */}
           <section className="sheet-section">
             <div className="section-row">
               <span className="section-label">
@@ -221,12 +260,47 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                 </button>
               ))}
             </div>
+
+            <span className="muted-label" style={{ marginTop: '0.4rem' }}>
+              Interval Sanctuary Chime
+            </span>
+            <div className="chip-row">
+              {([0, 5, 10, 15] as ChimeIntervalMinutes[]).map((interval) => (
+                <button
+                  key={interval}
+                  type="button"
+                  className={`mini-chip ${chimeIntervalMinutes === interval ? 'is-selected' : ''}`}
+                  onClick={() => onSelectChimeInterval(interval)}
+                >
+                  {interval === 0 ? 'Off' : `Every ${interval}m`}
+                </button>
+              ))}
+            </div>
           </section>
 
-          {/* Environment & Display */}
+          {/* Environment, Room Mood, Breath Pacer & Display */}
           <section className="sheet-section">
-            <span className="section-label">Sanctuary Surface</span>
+            <span className="section-label">Room Mood & Surface</span>
             <div className="chip-row">
+              {(
+                [
+                  { id: 'midnight', label: 'Midnight' },
+                  { id: 'hearth', label: 'Warm Hearth' },
+                  { id: 'dawn', label: 'Early Dawn' },
+                ] as { id: RoomMood; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`mini-chip ${roomMood === m.id ? 'is-selected' : ''}`}
+                  onClick={() => onSelectRoomMood(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="chip-row" style={{ marginTop: '0.25rem' }}>
               <button
                 type="button"
                 className={`mini-chip ${surface === 'stone' ? 'is-selected' : ''}`}
@@ -243,7 +317,20 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               </button>
             </div>
 
-            <div className="section-row" style={{ marginTop: '0.65rem' }}>
+            <div className="section-row" style={{ marginTop: '0.6rem' }}>
+              <span className="muted-label">
+                <Wind size={13} /> Quiet Breath Pacer
+              </span>
+              <button
+                type="button"
+                className={`pill-toggle ${breathPacer ? 'is-on' : ''}`}
+                onClick={onToggleBreathPacer}
+              >
+                {breathPacer ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            <div className="section-row">
               <span className="muted-label">
                 <Eye size={13} /> Candle Remaining Time
               </span>
@@ -256,7 +343,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               </button>
             </div>
 
-            <div className="section-row" style={{ marginTop: '0.35rem' }}>
+            <div className="section-row">
               <span className="muted-label">
                 <Sun size={13} /> Keep Screen Awake
               </span>
@@ -272,6 +359,53 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                 <span className="muted-label">Browser managed</span>
               )}
             </div>
+          </section>
+
+          {/* Local Vigil History */}
+          <section className="sheet-section" style={{ borderBottom: 'none' }}>
+            <div className="section-row">
+              <span className="section-label">
+                <History size={14} /> Past Vigils (Local)
+              </span>
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="text-action"
+                  onClick={onClearHistory}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            {history.length === 0 ? (
+              <p className="muted-label">
+                Completed candle sessions will appear quietly here.
+              </p>
+            ) : (
+              <div className="history-list">
+                {history.slice(0, 8).map((item) => {
+                  const candleName =
+                    CANDLE_VARIATIONS.find((c) => c.id === item.color)?.name ?? 'Candle';
+                  const dateLabel = new Date(item.completedAt).toLocaleDateString(
+                    undefined,
+                    { month: 'short', day: 'numeric' },
+                  );
+                  return (
+                    <div key={item.id} className="history-item">
+                      <div className="history-meta">
+                        <span>
+                          {candleName} · {item.durationMinutes}m
+                        </span>
+                        <span>{dateLabel}</span>
+                      </div>
+                      {item.dedication && (
+                        <p className="history-dedication">“{item.dedication}”</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       </aside>

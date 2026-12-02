@@ -1,6 +1,7 @@
-import { BurnDurationMinutes, VigilState } from '../types/devotional';
+import { BurnDurationMinutes, VigilHistoryItem, VigilState } from '../types/devotional';
 
 const VIGIL_STORAGE_KEY = 'vesper_sanctuary_state_v2';
+const HISTORY_STORAGE_KEY = 'vesper_vigil_history_v1';
 
 export const DEFAULT_VIGIL_STATE: VigilState = {
   color: 'ivory',
@@ -9,6 +10,9 @@ export const DEFAULT_VIGIL_STATE: VigilState = {
   litAt: null,
   completedAt: null,
   surface: 'stone',
+  roomMood: 'midnight',
+  breathPacer: false,
+  chimeIntervalMinutes: 0,
   showTimer: true,
   soundEnvironment: 'silence',
   volume: 0.65,
@@ -87,5 +91,24 @@ export function saveVigilState(state: VigilState): void {
     localStorage.setItem(VIGIL_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota or private browsing errors
+  }
+}
+
+export function loadVigilHistory(): VigilHistoryItem[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as VigilHistoryItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveVigilHistory(items: VigilHistoryItem[]): void {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(items.slice(0, 30)));
+  } catch {
+    // Ignore storage errors
   }
 }

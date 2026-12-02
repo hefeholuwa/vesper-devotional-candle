@@ -18,6 +18,10 @@ export type SoundEnvironment =
 
 export type PlatformSurface = 'stone' | 'wood';
 
+export type RoomMood = 'midnight' | 'hearth' | 'dawn';
+
+export type ChimeIntervalMinutes = 0 | 5 | 10 | 15;
+
 export type ScriptureTheme = 'peace' | 'comfort' | 'gratitude' | 'night';
 
 export interface CandleVariation {
@@ -37,6 +41,14 @@ export interface ScripturePassage {
   text: string;
 }
 
+export interface VigilHistoryItem {
+  id: string;
+  color: CandleColorId;
+  durationMinutes: BurnDurationMinutes;
+  dedication: string;
+  completedAt: number;
+}
+
 export interface VigilState {
   color: CandleColorId;
   durationMinutes: BurnDurationMinutes;
@@ -44,6 +56,9 @@ export interface VigilState {
   litAt: number | null;
   completedAt: number | null;
   surface: PlatformSurface;
+  roomMood: RoomMood;
+  breathPacer: boolean;
+  chimeIntervalMinutes: ChimeIntervalMinutes;
   showTimer: boolean;
   soundEnvironment: SoundEnvironment;
   volume: number; // 0 to 1
