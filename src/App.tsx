@@ -272,12 +272,18 @@ export function App() {
   const currentScripture =
     themedPassages[scriptureIndex % themedPassages.length] || SCRIPTURE_PASSAGES[0];
 
+  const selectedCandle =
+    CANDLE_VARIATIONS.find((c) => c.id === vigil.color) || CANDLE_VARIATIONS[0];
+  const selectedDuration =
+    BURN_DURATIONS.find((d) => d.value === vigil.durationMinutes) || BURN_DURATIONS[2];
+
   return (
     <main
       className={`sanctuary-shell mood-${vigil.roomMood} ${vigil.isLit ? 'is-lit' : ''} ${
         isQuietMode ? 'is-quiet' : ''
       }`}
     >
+      <div className="sanctuary-grain" aria-hidden="true" />
       {showWelcome && <WelcomeOverlay onEnter={handleDismissWelcome} />}
 
       {/* Full-viewport 3D Candle Stage */}
@@ -296,6 +302,9 @@ export function App() {
       {/* Minimal Top Bar */}
       <header className="sanctuary-header">
         <div className="status-group">
+          {!vigil.isLit && meditationSecondsLeft === null && (
+            <span className="brand-whisper">Vesper</span>
+          )}
           {vigil.isLit && vigil.showTimer && (
             <button
               type="button"
@@ -306,6 +315,17 @@ export function App() {
             >
               <Clock size={13} />
               <span>{formatRemainingTime(remainingSeconds)}</span>
+            </button>
+          )}
+          {vigil.isLit && !vigil.showTimer && (
+            <button
+              type="button"
+              className="timer-pill is-hidden-toggle"
+              onClick={() => setVigil((p) => ({ ...p, showTimer: true }))}
+              title="Show remaining time"
+              aria-label="Show remaining burn time"
+            >
+              <Clock size={13} />
             </button>
           )}
           {meditationSecondsLeft !== null && (
@@ -405,6 +425,9 @@ export function App() {
 
         {!vigil.isLit ? (
           <div className="setup-dock">
+            <p className="setup-caption">
+              {selectedCandle.name} <span aria-hidden="true">·</span> {selectedDuration.label}
+            </p>
             <div className="swatch-row" role="radiogroup" aria-label="Select candle color">
               {CANDLE_VARIATIONS.map((c) => (
                 <button

@@ -134,6 +134,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`pill-toggle ${audioEnabled ? 'is-on' : ''}`}
+                aria-pressed={audioEnabled}
                 onClick={onToggleAudio}
               >
                 {audioEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
@@ -147,6 +148,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                   key={env.id}
                   type="button"
                   className={`env-btn ${soundEnvironment === env.id ? 'is-selected' : ''}`}
+                  aria-pressed={soundEnvironment === env.id}
                   onClick={() => onSelectEnvironment(env.id)}
                 >
                   {env.label}
@@ -196,6 +198,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`pill-toggle ${showScripture ? 'is-on' : ''}`}
+                aria-pressed={showScripture}
                 onClick={onToggleScripture}
               >
                 {showScripture ? 'Visible' : 'Hidden'}
@@ -209,6 +212,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                       key={t.id}
                       type="button"
                       className={`mini-chip ${scriptureTheme === t.id ? 'is-selected' : ''}`}
+                      aria-pressed={scriptureTheme === t.id}
                       onClick={() => onSelectScriptureTheme(t.id)}
                     >
                       {t.label}
@@ -270,6 +274,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                   key={interval}
                   type="button"
                   className={`mini-chip ${chimeIntervalMinutes === interval ? 'is-selected' : ''}`}
+                  aria-pressed={chimeIntervalMinutes === interval}
                   onClick={() => onSelectChimeInterval(interval)}
                 >
                   {interval === 0 ? 'Off' : `Every ${interval}m`}
@@ -293,6 +298,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                   key={m.id}
                   type="button"
                   className={`mini-chip ${roomMood === m.id ? 'is-selected' : ''}`}
+                  aria-pressed={roomMood === m.id}
                   onClick={() => onSelectRoomMood(m.id)}
                 >
                   {m.label}
@@ -304,6 +310,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`mini-chip ${surface === 'stone' ? 'is-selected' : ''}`}
+                aria-pressed={surface === 'stone'}
                 onClick={() => onSelectSurface('stone')}
               >
                 Dark Stone
@@ -311,6 +318,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`mini-chip ${surface === 'wood' ? 'is-selected' : ''}`}
+                aria-pressed={surface === 'wood'}
                 onClick={() => onSelectSurface('wood')}
               >
                 Aged Wood
@@ -324,6 +332,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`pill-toggle ${breathPacer ? 'is-on' : ''}`}
+                aria-pressed={breathPacer}
                 onClick={onToggleBreathPacer}
               >
                 {breathPacer ? 'On' : 'Off'}
@@ -337,6 +346,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               <button
                 type="button"
                 className={`pill-toggle ${showTimer ? 'is-on' : ''}`}
+                aria-pressed={showTimer}
                 onClick={onToggleShowTimer}
               >
                 {showTimer ? 'Shown' : 'Hidden'}
@@ -351,6 +361,7 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                 <button
                   type="button"
                   className={`pill-toggle ${keepAwake ? 'is-on' : ''}`}
+                  aria-pressed={keepAwake}
                   onClick={onToggleKeepAwake}
                 >
                   {keepAwake ? 'On' : 'Off'}

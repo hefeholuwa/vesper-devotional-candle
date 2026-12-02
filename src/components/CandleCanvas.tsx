@@ -524,7 +524,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
       onPointerCancel={handlePointerUp}
       role="button"
       tabIndex={0}
-      aria-label={isLit ? 'Extinguish candle' : 'Light candle'}
+      aria-label={isLit ? 'Candle canvas, click to extinguish' : 'Candle canvas, click to light'}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -537,8 +537,8 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
 };
 
 function getCandleGeometry(canvasHeight: number, burnProgress: number) {
-  const baseY = canvasHeight * 0.78;
-  const maxCandleHeight = Math.min(275, Math.max(185, canvasHeight * 0.39));
+  const baseY = canvasHeight * 0.58;
+  const maxCandleHeight = Math.min(220, Math.max(140, canvasHeight * 0.30));
   const minCandleHeight = 42;
   const clamped = Math.max(0, Math.min(1, burnProgress));
   const currentHeight = maxCandleHeight - clamped * (maxCandleHeight - minCandleHeight);
