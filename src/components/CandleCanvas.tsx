@@ -41,10 +41,12 @@ interface WaxDrip {
 }
 
 const WAX_DRIPS: WaxDrip[] = [
-  { offsetX: -17, width: 4.2, maxLen: 48, threshold: 0.06, curve: -1.6 },
-  { offsetX: 12, width: 3.6, maxLen: 36, threshold: 0.2, curve: 1.4 },
-  { offsetX: -5, width: 3.0, maxLen: 28, threshold: 0.42, curve: -0.9 },
-  { offsetX: 19, width: 4.0, maxLen: 54, threshold: 0.6, curve: 1.8 },
+  { offsetX: -21, width: 4.8, maxLen: 56, threshold: 0.03, curve: -2.0 },
+  { offsetX: 14, width: 3.8, maxLen: 42, threshold: 0.12, curve: 1.5 },
+  { offsetX: -7, width: 3.1, maxLen: 28, threshold: 0.26, curve: -1.0 },
+  { offsetX: 22, width: 4.5, maxLen: 62, threshold: 0.4, curve: 2.1 },
+  { offsetX: -24, width: 3.4, maxLen: 44, threshold: 0.56, curve: -1.2 },
+  { offsetX: 4, width: 3.6, maxLen: 36, threshold: 0.72, curve: 0.9 },
 ];
 
 export const CandleCanvas: React.FC<CandleCanvasProps> = ({
@@ -67,6 +69,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     burnProgress,
     remainingSeconds,
     ignition: isLit ? 1 : 0,
+    meltWarmth: isLit ? 1 : 0,
     prevLit: isLit,
     emberGlow: 0,
     windTarget: 0,
@@ -202,8 +205,10 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
 
       if (s.isLit) {
         s.ignition = Math.min(1, s.ignition + dt * 0.56);
+        s.meltWarmth = Math.min(1, s.meltWarmth + dt * 0.09);
       } else {
         s.ignition = Math.max(0, s.ignition - dt * 5.0);
+        s.meltWarmth = Math.max(0, s.meltWarmth - dt * 0.05);
       }
 
       s.windTarget *= Math.pow(0.08, dt);
@@ -297,8 +302,10 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
         candleWidth,
         variation,
         s.burnProgress,
+        s.meltWarmth,
         roomGlow,
         flicker,
+        t,
         grainPatternRef.current,
       );
 
@@ -537,14 +544,14 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
 };
 
 function getCandleGeometry(canvasHeight: number, burnProgress: number) {
-  const baseY = canvasHeight * 0.58;
-  const maxCandleHeight = Math.min(220, Math.max(140, canvasHeight * 0.30));
-  const minCandleHeight = 42;
+  const baseY = canvasHeight * 0.57;
+  const maxCandleHeight = Math.min(232, Math.max(148, canvasHeight * 0.31));
+  const minCandleHeight = 44;
   const clamped = Math.max(0, Math.min(1, burnProgress));
   const currentHeight = maxCandleHeight - clamped * (maxCandleHeight - minCandleHeight);
   const candleTopY = baseY - currentHeight;
-  const candleWidth = 50;
-  const wickTopY = candleTopY - 11;
+  const candleWidth = 60;
+  const wickTopY = candleTopY - 12;
   return { baseY, candleTopY, candleWidth, wickTopY };
 }
 
@@ -559,68 +566,128 @@ function drawPlatform(
   grainPattern: CanvasPattern | null,
 ): void {
   ctx.save();
-  const platformW = Math.min(canvasWidth * 0.84, 440);
-  const platformY = baseY + 2;
 
-  const platGrad = ctx.createRadialGradient(
-    cx,
-    platformY,
-    8,
-    cx,
-    platformY + 12,
-    platformW * 0.55,
-  );
-  if (surface === 'stone') {
-    platGrad.addColorStop(0, `rgba(56, 49, 44, ${0.78 + roomGlow * 0.22})`);
-    platGrad.addColorStop(0.55, '#1D1A18');
-    platGrad.addColorStop(1, 'rgba(8, 7, 6, 0)');
-  } else {
-    platGrad.addColorStop(0, `rgba(72, 48, 30, ${0.8 + roomGlow * 0.2})`);
-    platGrad.addColorStop(0.55, '#21160F');
-    platGrad.addColorStop(1, 'rgba(8, 7, 6, 0)');
-  }
-
-  ctx.fillStyle = platGrad;
+  // Subtle distant sanctuary arch silhouette behind the candle
+  const archW = Math.min(canvasWidth * 0.54, 340);
+  const archTopY = Math.max(38, baseY - 310);
+  const archAlpha = 0.035 + roomGlow * 0.045;
+  ctx.save();
+  ctx.strokeStyle = `rgba(232, 188, 130, ${archAlpha})`;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
-  ctx.ellipse(cx, platformY + 6, platformW / 2, 26, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(cx - archW / 2, baseY - 14);
+  ctx.lineTo(cx - archW / 2, archTopY + archW * 0.42);
+  ctx.arc(cx, archTopY + archW * 0.42, archW / 2, Math.PI, 0, false);
+  ctx.lineTo(cx + archW / 2, baseY - 14);
+  ctx.stroke();
+  ctx.restore();
 
+  // Full-width grounded altar table / stone ledge
+  const ledgeTopY = baseY - 15;
+  const ledgeEdgeY = baseY + 24;
+  const ledgeBottomY = baseY + 62;
+
+  const surfaceGrad = ctx.createLinearGradient(0, ledgeTopY, 0, ledgeEdgeY);
+  if (surface === 'stone') {
+    surfaceGrad.addColorStop(0, 'rgba(14, 13, 12, 0.25)');
+    surfaceGrad.addColorStop(0.35, `rgba(38, 34, 31, ${0.72 + roomGlow * 0.22})`);
+    surfaceGrad.addColorStop(1, `rgba(24, 21, 19, ${0.92 + roomGlow * 0.08})`);
+  } else {
+    surfaceGrad.addColorStop(0, 'rgba(16, 11, 8, 0.25)');
+    surfaceGrad.addColorStop(0.35, `rgba(48, 32, 20, ${0.74 + roomGlow * 0.2})`);
+    surfaceGrad.addColorStop(1, `rgba(28, 18, 12, ${0.94 + roomGlow * 0.06})`);
+  }
+  ctx.fillStyle = surfaceGrad;
+  ctx.fillRect(0, ledgeTopY, canvasWidth, ledgeEdgeY - ledgeTopY);
+
+  // Beveled front edge of the altar table
+  const edgeGrad = ctx.createLinearGradient(0, ledgeEdgeY, 0, ledgeBottomY);
+  if (surface === 'stone') {
+    edgeGrad.addColorStop(0, 'rgba(54, 48, 43, 0.55)');
+    edgeGrad.addColorStop(0.18, 'rgba(18, 16, 15, 0.88)');
+    edgeGrad.addColorStop(1, 'rgba(8, 7, 6, 0)');
+  } else {
+    edgeGrad.addColorStop(0, 'rgba(78, 52, 32, 0.55)');
+    edgeGrad.addColorStop(0.18, 'rgba(20, 13, 9, 0.9)');
+    edgeGrad.addColorStop(1, 'rgba(8, 7, 6, 0)');
+  }
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, ledgeEdgeY, canvasWidth, ledgeBottomY - ledgeEdgeY);
+
+  // Subtle surface grain on the altar top
   if (grainPattern) {
     ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, platformY + 6, platformW * 0.45, 22, 0, 0, Math.PI * 2);
-    ctx.clip();
+    ctx.globalAlpha = 0.65;
     ctx.fillStyle = grainPattern;
-    ctx.fillRect(cx - platformW / 2, platformY - 20, platformW, 54);
+    ctx.fillRect(0, ledgeTopY, canvasWidth, ledgeEdgeY - ledgeTopY);
     ctx.restore();
   }
 
-  // Warm candlelight reflection on platform
+  // Warm candlelight pool stretching across the altar surface
   if (roomGlow > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    const refl = ctx.createRadialGradient(cx, platformY + 4, 4, cx, platformY + 4, 145);
-    refl.addColorStop(0, `rgba(255, 194, 96, ${0.24 * roomGlow})`);
+    const refl = ctx.createRadialGradient(cx, baseY + 4, 6, cx, baseY + 6, 220);
+    refl.addColorStop(0, `rgba(255, 194, 96, ${0.28 * roomGlow})`);
+    refl.addColorStop(0.45, `rgba(218, 132, 48, ${0.12 * roomGlow})`);
     refl.addColorStop(1, 'rgba(255, 194, 96, 0)');
     ctx.fillStyle = refl;
     ctx.beginPath();
-    ctx.ellipse(cx, platformY + 4, 145, 20, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, baseY + 5, 220, 22, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  // Soft penumbra + dark umbra contact shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+  // Contact shadow under the brass candle dish
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 3, candleWidth * 0.85, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 6.5, candleWidth * 1.18, 11.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+  // Aged brass candle holder dish (bobeche / saucer)
+  const dishRx = candleWidth * 0.96;
+  const dishRy = 9.2;
+  const dishGrad = ctx.createLinearGradient(cx - dishRx, baseY, cx + dishRx, baseY);
+  dishGrad.addColorStop(0, '#2C2012');
+  dishGrad.addColorStop(0.22, '#6A4E28');
+  dishGrad.addColorStop(0.48, roomGlow > 0.1 ? '#A57E42' : '#7C5D30');
+  dishGrad.addColorStop(0.75, '#4A361A');
+  dishGrad.addColorStop(1, '#261B0E');
+
+  ctx.fillStyle = dishGrad;
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 2, candleWidth * 0.56, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY + 3.2, dishRx, dishRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle metallic outer rim highlight
+  ctx.strokeStyle = `rgba(245, 206, 138, ${0.22 + roomGlow * 0.25})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2.8, dishRx - 0.5, dishRy - 0.4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Recessed inner bronze tray
+  ctx.fillStyle = '#17110B';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2.2, dishRx * 0.78, dishRy * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tight umbra shadow where the candle base meets the tray
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2.0, candleWidth * 0.54, 6.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
+}
+
+function getRimDip(normX: number, meltDepth: number): number {
+  // Asymmetric scalloped melting profile with notches aligned near drip sites
+  const wave1 = Math.sin(normX * Math.PI * 1.4 - 0.5) * 2.2;
+  const wave2 = Math.cos(normX * Math.PI * 2.7 + 0.7) * 1.35;
+  const notchL = Math.exp(-Math.pow((normX + 0.68) / 0.22, 2)) * 2.6;
+  const notchR = Math.exp(-Math.pow((normX - 0.46) / 0.24, 2)) * 2.1;
+  return (2.2 + wave1 + wave2 + notchL + notchR) * meltDepth;
 }
 
 function drawTallCandle(
@@ -631,59 +698,79 @@ function drawTallCandle(
   width: number,
   variation: (typeof CANDLE_VARIATIONS)[number],
   burnProgress: number,
+  meltWarmth: number,
   roomGlow: number,
   flicker: number,
+  t: number,
   grainPattern: CanvasPattern | null,
 ): void {
   ctx.save();
   const halfW = width / 2;
   const height = Math.max(20, baseY - topY);
+  const meltDepth = Math.min(1, burnProgress * 1.75 + meltWarmth * 0.18);
 
-  // Cooled wax pooling softly around the base on longer burns
-  if (burnProgress > 0.32) {
-    const basePoolAlpha = Math.min(0.65, (burnProgress - 0.32) * 0.95);
+  // 1. Cooled organic wax lobes pooling around the base on longer burns
+  if (burnProgress > 0.24) {
+    const poolRatio = Math.min(1, (burnProgress - 0.24) / 0.6);
     ctx.save();
-    ctx.globalAlpha = basePoolAlpha;
-    ctx.fillStyle = variation.waxMid;
-    ctx.beginPath();
-    ctx.ellipse(cx - 2, baseY + 1.5, halfW * 1.24, 5.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = variation.waxHighlight;
-    ctx.beginPath();
-    ctx.ellipse(cx + 3, baseY + 1, halfW * 1.08, 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = 0.28 + poolRatio * 0.52;
+
+    const lobes = [
+      { ox: -10, oy: 1.8, rx: halfW * (0.95 + poolRatio * 0.32), ry: 4.8 },
+      { ox: 12, oy: 1.4, rx: halfW * (0.85 + poolRatio * 0.36), ry: 4.3 },
+      { ox: 1, oy: 2.5, rx: halfW * (1.02 + poolRatio * 0.26), ry: 5.1 },
+    ];
+    lobes.forEach((lobe) => {
+      const lobeGrad = ctx.createRadialGradient(
+        cx + lobe.ox,
+        baseY + lobe.oy - 1,
+        2,
+        cx + lobe.ox,
+        baseY + lobe.oy,
+        lobe.rx,
+      );
+      lobeGrad.addColorStop(0, variation.waxHighlight);
+      lobeGrad.addColorStop(0.7, variation.waxMid);
+      lobeGrad.addColorStop(1, variation.waxShadow);
+      ctx.fillStyle = lobeGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx + lobe.ox, baseY + lobe.oy, lobe.rx, lobe.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
     ctx.restore();
   }
 
-  // Organic scalloped rim depth increases as the candle melts
-  const meltDepth = Math.min(1, burnProgress * 1.8);
-  const leftDip = 2.5 * meltDepth;
-  const rightDip = 3.2 * meltDepth;
-  const centerDip = 4.2 * meltDepth;
-
-  // 3D Cylindrical Wax Body with uneven melted top silhouette
+  // 2. 3D Cylindrical Wax Body with sculpted scalloped top edge
   const bodyGrad = ctx.createLinearGradient(cx - halfW, topY, cx + halfW, topY);
   bodyGrad.addColorStop(0, variation.waxShadow);
   bodyGrad.addColorStop(0.18, variation.waxMid);
-  bodyGrad.addColorStop(0.44, variation.waxHighlight);
-  bodyGrad.addColorStop(0.74, variation.waxMid);
+  bodyGrad.addColorStop(0.42, variation.waxHighlight);
+  bodyGrad.addColorStop(0.72, variation.waxMid);
   bodyGrad.addColorStop(0.94, variation.waxShadow);
   bodyGrad.addColorStop(1, variation.waxMid);
 
+  const rimSteps = 16;
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.moveTo(cx - halfW, topY + 5 + leftDip);
-  ctx.bezierCurveTo(
-    cx - halfW * 0.45,
-    topY + 2 + centerDip * 0.6,
-    cx + halfW * 0.45,
-    topY + 3 + centerDip,
-    cx + halfW,
-    topY + 5 + rightDip,
-  );
+  for (let i = 0; i <= rimSteps; i++) {
+    const normX = -1 + (2 * i) / rimSteps;
+    const x = cx + normX * halfW;
+    const curveY = Math.sqrt(Math.max(0, 1 - normX * normX)) * 5.2;
+    const y = topY + 5 + curveY + getRimDip(normX, meltDepth);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
   ctx.lineTo(cx + halfW, baseY - 3);
-  ctx.quadraticCurveTo(cx, baseY + 5.5, cx - halfW, baseY - 3);
+  ctx.quadraticCurveTo(cx, baseY + 5.8, cx - halfW, baseY - 3);
   ctx.closePath();
+  ctx.fill();
+
+  // Subtle vertical cooling shadow toward the base
+  const vertShade = ctx.createLinearGradient(cx, topY, cx, baseY);
+  vertShade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vertShade.addColorStop(0.55, 'rgba(0, 0, 0, 0.06)');
+  vertShade.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
+  ctx.fillStyle = vertShade;
   ctx.fill();
 
   // Subtle wax micro-grain
@@ -695,42 +782,92 @@ function drawTallCandle(
     ctx.restore();
   }
 
-  // Subsurface wax translucency penetrating upper wax wall when lit
+  // 3. Subsurface wax translucency penetrating upper wax wall when lit (clipped to body path)
   if (roomGlow > 0.02) {
     ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= rimSteps; i++) {
+      const normX = -1 + (2 * i) / rimSteps;
+      const x = cx + normX * halfW;
+      const curveY = Math.sqrt(Math.max(0, 1 - normX * normX)) * 5.2;
+      const y = topY + 5 + curveY + getRimDip(normX, meltDepth);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(cx + halfW, baseY - 3);
+    ctx.quadraticCurveTo(cx, baseY + 5.8, cx - halfW, baseY - 3);
+    ctx.closePath();
+    ctx.clip();
+
     ctx.globalCompositeOperation = 'screen';
-    const subH = Math.min(height, 92);
+    const subH = Math.min(height, 118);
     const subGrad = ctx.createRadialGradient(
       cx,
-      topY + 8,
-      3,
+      topY + 10,
+      2,
       cx,
-      topY + 26,
-      subH,
+      topY + 22,
+      subH * 0.75,
     );
     subGrad.addColorStop(0, variation.subsurfaceGlow);
-    subGrad.addColorStop(0.55, variation.ambientTint);
+    subGrad.addColorStop(0.5, variation.ambientTint);
     subGrad.addColorStop(1, 'rgba(255, 175, 80, 0)');
-    ctx.globalAlpha = roomGlow * (0.92 + (flicker - 1) * 0.9);
+    ctx.globalAlpha = roomGlow * (0.94 + (flicker - 1) * 1.1);
     ctx.fillStyle = subGrad;
-    ctx.fillRect(cx - halfW, topY + 2, width, subH);
+    ctx.fillRect(cx - halfW, topY, width, subH);
     ctx.restore();
   }
 
-  // Uneven melted wax rim crown
-  const rimY = topY + 5 + centerDip * 0.55;
-  ctx.fillStyle = variation.waxMid;
+  // 4. Sculpted Top Crown & Recessed Crater Well (no flat ellipse hiding the rim)
+  const craterCenterY = topY + 5.2 + meltDepth * 2.2;
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(cx, rimY, halfW, 6.8, 0, 0, Math.PI * 2);
+  // Back rim arc (upper half)
+  for (let i = 0; i <= rimSteps; i++) {
+    const normX = -1 + (2 * i) / rimSteps;
+    const x = cx + normX * halfW;
+    const backArc = -Math.sqrt(Math.max(0, 1 - normX * normX)) * 5.2;
+    const y = topY + 5 + backArc + getRimDip(normX, meltDepth) * 0.72;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  // Front rim arc (lower half)
+  for (let i = rimSteps; i >= 0; i--) {
+    const normX = -1 + (2 * i) / rimSteps;
+    const x = cx + normX * halfW;
+    const frontArc = Math.sqrt(Math.max(0, 1 - normX * normX)) * 5.2;
+    const y = topY + 5 + frontArc + getRimDip(normX, meltDepth);
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+
+  // Inner crater wall gradient (creates sunken 3D bowl illusion)
+  const bowlGrad = ctx.createLinearGradient(cx, topY - 1, cx, topY + 13);
+  bowlGrad.addColorStop(0, variation.waxShadow);
+  bowlGrad.addColorStop(0.55, variation.waxMid);
+  bowlGrad.addColorStop(1, variation.waxHighlight);
+  ctx.fillStyle = bowlGrad;
   ctx.fill();
 
-  // Sunken liquid molten-wax crater
-  const craterY = rimY + 1.2 + meltDepth * 1.4;
-  const poolGrad = ctx.createRadialGradient(cx, craterY, 1, cx, craterY, halfW - 2.5);
-  if (roomGlow > 0.04) {
-    poolGrad.addColorStop(0, '#FFF5D6');
-    poolGrad.addColorStop(0.32, variation.waxPool);
-    poolGrad.addColorStop(0.78, variation.waxMid);
+  // Translucent backlit rim highlight when lit
+  if (roomGlow > 0.05) {
+    ctx.strokeStyle = `rgba(255, 224, 165, ${0.38 * roomGlow * flicker})`;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 5. Liquid Molten Wax Pool (expands smoothly with meltWarmth & burnProgress)
+  const poolExpand = 0.62 + 0.38 * Math.min(1, meltWarmth * 0.85 + burnProgress * 0.6);
+  const poolRx = (halfW - 3.2) * poolExpand;
+  const poolRy = 4.6 * poolExpand;
+
+  const poolGrad = ctx.createRadialGradient(cx, craterCenterY, 1, cx, craterCenterY, poolRx);
+  if (roomGlow > 0.04 || meltWarmth > 0.15) {
+    const hot = Math.max(roomGlow, meltWarmth * 0.6);
+    poolGrad.addColorStop(0, `rgba(255, 247, 218, ${0.4 + 0.6 * hot})`);
+    poolGrad.addColorStop(0.38, variation.waxPool);
+    poolGrad.addColorStop(0.82, variation.waxMid);
     poolGrad.addColorStop(1, variation.waxShadow);
   } else {
     poolGrad.addColorStop(0, variation.waxMid);
@@ -738,61 +875,95 @@ function drawTallCandle(
   }
   ctx.fillStyle = poolGrad;
   ctx.beginPath();
-  ctx.ellipse(cx, craterY, halfW - 3.0, 4.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, craterCenterY, poolRx, poolRy, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Glossy meniscus reflection ring inside the liquid wax pool when lit
-  if (roomGlow > 0.08) {
-    ctx.strokeStyle = `rgba(255, 240, 195, ${0.42 * roomGlow * flicker})`;
-    ctx.lineWidth = 1.1;
+  // Glossy liquid meniscus & subtle heat shimmer inside the molten pool
+  if (roomGlow > 0.06) {
+    const shimmer = 0.35 + Math.sin(t * 3.1) * 0.08;
+    ctx.strokeStyle = `rgba(255, 242, 198, ${shimmer * roomGlow * flicker})`;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.ellipse(cx, craterY + 0.3, halfW - 5.2, 3.3, 0, 0.15, Math.PI - 0.15);
+    ctx.ellipse(cx, craterCenterY + 0.35, Math.max(2, poolRx - 2.2), Math.max(1.2, poolRy - 1.4), 0, 0.2, Math.PI - 0.2);
     ctx.stroke();
+
+    // Inner bright specular reflection near the wick base
+    ctx.fillStyle = `rgba(255, 250, 232, ${0.28 * roomGlow * flicker})`;
+    ctx.beginPath();
+    ctx.ellipse(cx - 2.5, craterCenterY - 0.5, poolRx * 0.32, poolRy * 0.28, -0.15, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Organic wax drips spilling over rim notches with warm top sheen
+  // 6. 3D Tapered Wax Drips spilling from rim notches
   WAX_DRIPS.forEach((drip) => {
-    if (burnProgress > drip.threshold) {
-      const progress = Math.min(1, (burnProgress - drip.threshold) / 0.32);
-      const len = Math.min(height - 10, 5 + progress * drip.maxLen);
-      if (len > 4) {
+    const effectiveProgress = Math.max(burnProgress, meltWarmth * 0.045);
+    if (effectiveProgress > drip.threshold) {
+      const progress = Math.min(1, (effectiveProgress - drip.threshold) / 0.28);
+      const len = Math.min(height - 10, 4 + progress * drip.maxLen);
+      if (len > 3.5) {
+        const normX = drip.offsetX / halfW;
         const dx = cx + drip.offsetX;
-        const startY = rimY + 1.5;
+        const startY =
+          topY +
+          5 +
+          Math.sqrt(Math.max(0, 1 - normX * normX)) * 4.8 +
+          getRimDip(normX, meltDepth) -
+          0.5;
         const tipX = dx + drip.curve * progress;
         const tipY = startY + len;
+        const neckHalfW = drip.width * 0.36;
+        const topHalfW = drip.width * 0.62;
+        const beadR = drip.width * (0.56 + 0.14 * progress);
 
-        // Soft cast shadow under the drip ridge
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-        ctx.lineWidth = drip.width + 1.1;
-        ctx.lineCap = 'round';
+        // Soft cast shadow on cylinder wall beneath the drip
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
         ctx.beginPath();
-        ctx.moveTo(dx + 0.7, startY + 1);
+        ctx.moveTo(dx - topHalfW + 0.9, startY + 1);
         ctx.quadraticCurveTo(
-          dx + drip.curve * 0.4 + 0.7,
+          dx + drip.curve * 0.38 - neckHalfW + 0.9,
           startY + len * 0.55 + 1,
-          tipX + 0.7,
+          tipX - beadR * 0.7 + 0.9,
           tipY + 1,
         );
-        ctx.stroke();
+        ctx.arc(tipX + 0.9, tipY + 1, beadR, Math.PI, 0, true);
+        ctx.quadraticCurveTo(
+          dx + drip.curve * 0.38 + neckHalfW + 0.9,
+          startY + len * 0.55 + 1,
+          dx + topHalfW + 0.9,
+          startY + 1,
+        );
+        ctx.closePath();
+        ctx.fill();
 
-        // Translucent drip body
+        // Tapered translucent drip body
         const dripGrad = ctx.createLinearGradient(dx, startY, tipX, tipY);
-        dripGrad.addColorStop(0, roomGlow > 0.1 ? variation.waxPool : variation.waxHighlight);
-        dripGrad.addColorStop(0.5, variation.waxHighlight);
+        dripGrad.addColorStop(0, roomGlow > 0.08 ? variation.waxPool : variation.waxHighlight);
+        dripGrad.addColorStop(0.45, variation.waxHighlight);
         dripGrad.addColorStop(1, variation.waxMid);
 
-        ctx.strokeStyle = dripGrad;
-        ctx.lineWidth = drip.width;
-        ctx.lineCap = 'round';
+        ctx.fillStyle = dripGrad;
         ctx.beginPath();
-        ctx.moveTo(dx, startY);
-        ctx.quadraticCurveTo(dx + drip.curve * 0.4, startY + len * 0.55, tipX, tipY);
-        ctx.stroke();
+        ctx.moveTo(dx - topHalfW, startY);
+        ctx.quadraticCurveTo(
+          dx + drip.curve * 0.38 - neckHalfW,
+          startY + len * 0.55,
+          tipX - beadR * 0.75,
+          tipY - beadR * 0.2,
+        );
+        ctx.arc(tipX, tipY, beadR, Math.PI * 0.9, Math.PI * 0.1, true);
+        ctx.quadraticCurveTo(
+          dx + drip.curve * 0.38 + neckHalfW,
+          startY + len * 0.55,
+          dx + topHalfW,
+          startY,
+        );
+        ctx.closePath();
+        ctx.fill();
 
-        // Rounded wax bead at drip tip
-        ctx.fillStyle = variation.waxHighlight;
+        // Glossy specular ridge along the drip bead
+        ctx.fillStyle = roomGlow > 0.08 ? 'rgba(255, 245, 215, 0.42)' : 'rgba(255, 255, 255, 0.22)';
         ctx.beginPath();
-        ctx.arc(tipX, tipY, drip.width * 0.64, 0, Math.PI * 2);
+        ctx.ellipse(tipX - beadR * 0.26, tipY - beadR * 0.22, beadR * 0.32, beadR * 0.46, -0.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }

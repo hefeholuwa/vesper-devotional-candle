@@ -6,7 +6,7 @@ export type CandleColorId =
   | 'yellow'
   | 'purple';
 
-export type BurnDurationMinutes = 15 | 30 | 60 | 120 | 240 | 480;
+export type BurnDurationMinutes = number;
 
 export type SoundEnvironment =
   | 'silence'

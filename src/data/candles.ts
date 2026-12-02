@@ -78,6 +78,15 @@ export const BURN_DURATIONS: { value: BurnDurationMinutes; label: string }[] = [
   { value: 480, label: '8 hrs' },
 ];
 
+export function formatDurationLabel(minutes: number): string {
+  const safe = Math.max(1, Math.round(minutes));
+  if (safe < 60) return `${safe} min`;
+  const hrs = Math.floor(safe / 60);
+  const mins = safe % 60;
+  const hrLabel = hrs === 1 ? '1 hr' : `${hrs} hrs`;
+  return mins > 0 ? `${hrLabel} ${mins} min` : hrLabel;
+}
+
 export const SOUND_ENVIRONMENTS: { id: SoundEnvironment; label: string }[] = [
   { id: 'silence', label: 'Complete Silence' },
   { id: 'piano', label: 'Soft Instrumental Piano' },

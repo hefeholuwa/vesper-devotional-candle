@@ -19,6 +19,7 @@ import {
   BURN_DURATIONS,
   CANDLE_VARIATIONS,
   SCRIPTURE_PASSAGES,
+  formatDurationLabel,
 } from './data/candles';
 import {
   BurnDurationMinutes,
@@ -54,6 +55,10 @@ export function App() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [isQuietMode, setIsQuietMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isEditingCustomDuration, setIsEditingCustomDuration] = useState(false);
+  const [customDurationInput, setCustomDurationInput] = useState(() =>
+    String(vigil.durationMinutes),
+  );
   const [keepAwake, setKeepAwake] = useState(true);
 
   // Secondary optional meditation & scripture state
@@ -216,11 +221,21 @@ export function App() {
   };
 
   const handleSelectDuration = (durationMinutes: BurnDurationMinutes) => {
+    setIsEditingCustomDuration(false);
     setVigil((prev) => ({
       ...prev,
       durationMinutes,
       completedAt: null,
     }));
+  };
+
+  const handleApplyCustomDuration = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number.parseInt(customDurationInput, 10);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.max(1, Math.min(1440, parsed));
+    handleSelectDuration(clamped);
+    setCustomDurationInput(String(clamped));
   };
 
   const handleToggleAudio = () => {
@@ -274,8 +289,8 @@ export function App() {
 
   const selectedCandle =
     CANDLE_VARIATIONS.find((c) => c.id === vigil.color) || CANDLE_VARIATIONS[0];
-  const selectedDuration =
-    BURN_DURATIONS.find((d) => d.value === vigil.durationMinutes) || BURN_DURATIONS[2];
+  const isCustomDuration = !BURN_DURATIONS.some((d) => d.value === vigil.durationMinutes);
+  const selectedDurationLabel = formatDurationLabel(vigil.durationMinutes);
 
   return (
     <main
@@ -426,7 +441,7 @@ export function App() {
         {!vigil.isLit ? (
           <div className="setup-dock">
             <p className="setup-caption">
-              {selectedCandle.name} <span aria-hidden="true">·</span> {selectedDuration.label}
+              {selectedCandle.name} <span aria-hidden="true">·</span> {selectedDurationLabel}
             </p>
             <div className="swatch-row" role="radiogroup" aria-label="Select candle color">
               {CANDLE_VARIATIONS.map((c) => (
@@ -459,7 +474,51 @@ export function App() {
                   {d.label}
                 </button>
               ))}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isCustomDuration}
+                aria-label="Custom burn duration"
+                className={`duration-chip ${
+                  isCustomDuration || isEditingCustomDuration ? 'is-selected' : ''
+                }`}
+                onClick={() => {
+                  setCustomDurationInput(String(vigil.durationMinutes));
+                  setIsEditingCustomDuration((v) => !v);
+                }}
+              >
+                {isCustomDuration ? selectedDurationLabel : 'Custom'}
+              </button>
             </div>
+
+            {isEditingCustomDuration && (
+              <form className="custom-duration-form" onSubmit={handleApplyCustomDuration}>
+                <label htmlFor="custom-duration-minutes" className="sr-only">
+                  Custom burn duration in minutes
+                </label>
+                <input
+                  id="custom-duration-minutes"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  step={1}
+                  value={customDurationInput}
+                  onChange={(e) => setCustomDurationInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setIsEditingCustomDuration(false);
+                    }
+                  }}
+                  className="custom-duration-input"
+                  placeholder="Minutes (1-1440)"
+                  autoFocus
+                />
+                <span className="custom-duration-unit">min</span>
+                <button type="submit" className="custom-duration-apply">
+                  Set
+                </button>
+              </form>
+            )}
 
             <button
               type="button"

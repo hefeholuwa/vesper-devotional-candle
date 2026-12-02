@@ -40,4 +40,10 @@ describe('timestamp-based candle burning simulation', () => {
     expect(finishedAway.litAt).toBeNull();
     expect(finishedAway.completedAt).toBe(start + 60 * 60 * 1000);
   });
+
+  it('supports arbitrary custom burn durations', () => {
+    const start = 1_000_000;
+    expect(computeBurnProgress(start, 45, start + 15 * 60 * 1000)).toBeCloseTo(1 / 3);
+    expect(getRemainingSeconds(start, 45, start + 15 * 60 * 1000)).toBe(30 * 60);
+  });
 });
