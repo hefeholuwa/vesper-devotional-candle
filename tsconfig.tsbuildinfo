@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/audio/sanctuaryAudio.ts","./src/components/CandleCanvas.tsx","./src/components/SanctuarySheet.tsx","./src/components/WelcomeOverlay.tsx","./src/data/candles.ts","./src/hooks/useWakeLock.ts","./src/types/devotional.ts","./src/utils/storage.test.ts","./src/utils/storage.ts"],"version":"5.9.3"}

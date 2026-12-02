@@ -1,0 +1,443 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Flame,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  EyeOff,
+  Eye,
+  Clock,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react';
+import { CandleCanvas } from './components/CandleCanvas';
+import { SanctuarySheet } from './components/SanctuarySheet';
+import { WelcomeOverlay } from './components/WelcomeOverlay';
+import { sanctuaryAudio } from './audio/sanctuaryAudio';
+import { useWakeLock } from './hooks/useWakeLock';
+import {
+  BURN_DURATIONS,
+  CANDLE_VARIATIONS,
+  SCRIPTURE_PASSAGES,
+} from './data/candles';
+import {
+  BurnDurationMinutes,
+  CandleColorId,
+  SoundEnvironment,
+  VigilState,
+} from './types/devotional';
+import {
+  computeBurnProgress,
+  formatRemainingTime,
+  getRemainingSeconds,
+  loadVigilState,
+  saveVigilState,
+} from './utils/storage';
+
+const WELCOMED_KEY = 'vesper_welcomed_v1';
+
+export function App() {
+  const [vigil, setVigil] = useState<VigilState>(() => loadVigilState());
+  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(WELCOMED_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [isQuietMode, setIsQuietMode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [keepAwake, setKeepAwake] = useState(true);
+
+  // Secondary optional meditation & scripture state
+  const [showScripture, setShowScripture] = useState(false);
+  const [scriptureIndex, setScriptureIndex] = useState(0);
+  const [meditationEndAt, setMeditationEndAt] = useState<number | null>(null);
+  const [meditationDone, setMeditationDone] = useState(false);
+
+  const { supported: wakeLockSupported } = useWakeLock(keepAwake, vigil.isLit);
+
+  // Persist vigil state across refreshes
+  useEffect(() => {
+    saveVigilState(vigil);
+  }, [vigil]);
+
+  // Sync Web Audio engine (never auto-plays without user interaction)
+  useEffect(() => {
+    sanctuaryAudio.update(vigil.soundEnvironment, vigil.audioEnabled, vigil.volume);
+  }, [vigil.soundEnvironment, vigil.audioEnabled, vigil.volume]);
+
+  // Track Fullscreen API state
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  // 1-second tick for accurate timestamp-based burn & optional meditation timer
+  useEffect(() => {
+    if (!vigil.isLit && meditationEndAt === null) return;
+
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+
+      if (vigil.isLit && vigil.litAt) {
+        const remaining = getRemainingSeconds(
+          vigil.litAt,
+          vigil.durationMinutes,
+          current,
+        );
+        if (remaining <= 0) {
+          setVigil((prev) => ({
+            ...prev,
+            isLit: false,
+            litAt: null,
+            completedAt: current,
+          }));
+        }
+      }
+
+      if (meditationEndAt !== null && current >= meditationEndAt) {
+        setMeditationEndAt(null);
+        setMeditationDone(true);
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [vigil.isLit, vigil.litAt, vigil.durationMinutes, meditationEndAt]);
+
+  const handleDismissWelcome = () => {
+    try {
+      localStorage.setItem(WELCOMED_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setShowWelcome(false);
+  };
+
+  const handleToggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+        setIsQuietMode(true);
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+        setIsQuietMode(false);
+      } else {
+        // Graceful fallback (e.g., iOS Safari)
+        setIsQuietMode((q) => !q);
+      }
+    } catch {
+      setIsQuietMode((q) => !q);
+    }
+  };
+
+  const handleLightCandle = useCallback(() => {
+    const ts = Date.now();
+    setNow(ts);
+    setVigil((prev) => ({
+      ...prev,
+      isLit: true,
+      litAt: ts,
+      completedAt: null,
+    }));
+  }, []);
+
+  const handleExtinguish = useCallback(() => {
+    setVigil((prev) => ({
+      ...prev,
+      isLit: false,
+      litAt: null,
+    }));
+  }, []);
+
+  const handleToggleCandle = useCallback(() => {
+    if (vigil.isLit) {
+      handleExtinguish();
+    } else {
+      handleLightCandle();
+    }
+  }, [vigil.isLit, handleExtinguish, handleLightCandle]);
+
+  const handleSelectColor = (color: CandleColorId) => {
+    setVigil((prev) => ({
+      ...prev,
+      color,
+      isLit: false,
+      litAt: null,
+      completedAt: null,
+    }));
+  };
+
+  const handleSelectDuration = (durationMinutes: BurnDurationMinutes) => {
+    setVigil((prev) => ({
+      ...prev,
+      durationMinutes,
+      completedAt: null,
+    }));
+  };
+
+  const handleToggleAudio = () => {
+    setVigil((prev) => {
+      const nextEnabled = !prev.audioEnabled;
+      const nextEnv =
+        nextEnabled && prev.soundEnvironment === 'silence'
+          ? 'crackle'
+          : prev.soundEnvironment;
+      return { ...prev, audioEnabled: nextEnabled, soundEnvironment: nextEnv };
+    });
+  };
+
+  const handleSelectEnvironment = (env: SoundEnvironment) => {
+    setVigil((prev) => ({
+      ...prev,
+      soundEnvironment: env,
+      audioEnabled: env !== 'silence',
+    }));
+  };
+
+  const handleStartMeditation = (minutes: number | null) => {
+    setMeditationDone(false);
+    if (minutes === null) {
+      setMeditationEndAt(null);
+    } else {
+      const ts = Date.now();
+      setNow(ts);
+      setMeditationEndAt(ts + minutes * 60 * 1000);
+    }
+  };
+
+  const burnProgress = vigil.isLit
+    ? computeBurnProgress(vigil.litAt, vigil.durationMinutes, now)
+    : vigil.completedAt
+      ? 1
+      : 0;
+
+  const remainingSeconds = vigil.isLit
+    ? getRemainingSeconds(vigil.litAt, vigil.durationMinutes, now)
+    : vigil.durationMinutes * 60;
+
+  const meditationSecondsLeft =
+    meditationEndAt !== null ? Math.max(0, Math.ceil((meditationEndAt - now) / 1000)) : null;
+
+  const currentScripture =
+    SCRIPTURE_PASSAGES[scriptureIndex % SCRIPTURE_PASSAGES.length];
+
+  return (
+    <main
+      className={`sanctuary-shell ${vigil.isLit ? 'is-lit' : ''} ${
+        isQuietMode ? 'is-quiet' : ''
+      }`}
+    >
+      {showWelcome && <WelcomeOverlay onEnter={handleDismissWelcome} />}
+
+      {/* Full-viewport 3D Candle Stage */}
+      <div className="candle-stage">
+        <CandleCanvas
+          color={vigil.color}
+          surface={vigil.surface}
+          isLit={vigil.isLit}
+          burnProgress={burnProgress}
+          remainingSeconds={remainingSeconds}
+          onIgniteOrExtinguish={handleToggleCandle}
+        />
+      </div>
+
+      {/* Minimal Top Bar */}
+      <header className="sanctuary-header">
+        <div className="status-group">
+          {vigil.isLit && vigil.showTimer && (
+            <button
+              type="button"
+              className="timer-pill"
+              onClick={() => setVigil((p) => ({ ...p, showTimer: false }))}
+              title="Click to hide remaining time"
+              aria-label="Remaining burn time, click to hide"
+            >
+              <Clock size={13} />
+              <span>{formatRemainingTime(remainingSeconds)}</span>
+            </button>
+          )}
+          {meditationSecondsLeft !== null && (
+            <div className="timer-pill is-meditation">
+              <span>Prayer · {formatRemainingTime(meditationSecondsLeft)}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`icon-btn ${vigil.audioEnabled && vigil.soundEnvironment !== 'silence' ? 'is-active' : ''}`}
+            onClick={handleToggleAudio}
+            aria-label={vigil.audioEnabled ? 'Mute ambient audio' : 'Enable ambient audio'}
+            title="Toggle ambient audio"
+          >
+            {vigil.audioEnabled && vigil.soundEnvironment !== 'silence' ? (
+              <Volume2 size={17} />
+            ) : (
+              <VolumeX size={17} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setIsQuietMode(true)}
+            aria-label="Enter quiet reflection mode"
+            title="Quiet reflection mode"
+          >
+            <EyeOff size={17} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => void handleToggleFullscreen()}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title="Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setIsSheetOpen(true)}
+            aria-label="Open sanctuary settings"
+            title="Sanctuary settings"
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+        </div>
+      </header>
+
+      {/* Restore UI button in Quiet Reflection / Fullscreen Mode */}
+      {isQuietMode && (
+        <button
+          type="button"
+          className="icon-btn restore-btn"
+          onClick={() => {
+            setIsQuietMode(false);
+            if (document.fullscreenElement && document.exitFullscreen) {
+              void document.exitFullscreen().catch(() => {});
+            }
+          }}
+          aria-label="Exit quiet reflection mode"
+        >
+          <Eye size={17} />
+        </button>
+      )}
+
+      {/* Bottom Sanctuary Controls */}
+      <footer className="sanctuary-footer">
+        {showScripture && (
+          <div className="scripture-banner">
+            <p className="scripture-banner-text">“{currentScripture.text}”</p>
+            <span className="scripture-banner-ref">{currentScripture.reference}</span>
+          </div>
+        )}
+
+        {meditationDone && (
+          <p className="quiet-notice">Your prayer timer has concluded in peace.</p>
+        )}
+
+        {!vigil.isLit && vigil.completedAt && (
+          <div className="completion-message" role="status">
+            <p className="completion-title">Your vigil is complete.</p>
+            <p className="completion-sub">May quietness and peace remain with you.</p>
+          </div>
+        )}
+
+        {!vigil.isLit ? (
+          <div className="setup-dock">
+            <div className="swatch-row" role="radiogroup" aria-label="Select candle color">
+              {CANDLE_VARIATIONS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={vigil.color === c.id}
+                  aria-label={`${c.name} candle`}
+                  title={c.name}
+                  className={`wax-swatch ${vigil.color === c.id ? 'is-selected' : ''}`}
+                  style={{ backgroundColor: c.waxHighlight }}
+                  onClick={() => handleSelectColor(c.id)}
+                />
+              ))}
+            </div>
+
+            <div className="duration-row" role="radiogroup" aria-label="Select burn duration">
+              {BURN_DURATIONS.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={vigil.durationMinutes === d.value}
+                  className={`duration-chip ${
+                    vigil.durationMinutes === d.value ? 'is-selected' : ''
+                  }`}
+                  onClick={() => handleSelectDuration(d.value)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="light-btn"
+              onClick={handleLightCandle}
+            >
+              <Flame size={17} />
+              <span>{vigil.completedAt ? 'Light New Candle' : 'Light Candle'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="burning-dock">
+            <button
+              type="button"
+              className="extinguish-btn"
+              onClick={handleExtinguish}
+            >
+              Extinguish Candle
+            </button>
+          </div>
+        )}
+      </footer>
+
+      <SanctuarySheet
+        isOpen={isSheetOpen}
+        onClose={() => setIsSheetOpen(false)}
+        soundEnvironment={vigil.soundEnvironment}
+        audioEnabled={vigil.audioEnabled}
+        volume={vigil.volume}
+        onToggleAudio={handleToggleAudio}
+        onSelectEnvironment={handleSelectEnvironment}
+        onChangeVolume={(volume) => setVigil((prev) => ({ ...prev, volume }))}
+        surface={vigil.surface}
+        onSelectSurface={(surface) => setVigil((prev) => ({ ...prev, surface }))}
+        showTimer={vigil.showTimer}
+        onToggleShowTimer={() =>
+          setVigil((prev) => ({ ...prev, showTimer: !prev.showTimer }))
+        }
+        showScripture={showScripture}
+        onToggleScripture={() => setShowScripture((s) => !s)}
+        scriptureIndex={scriptureIndex}
+        onNextScripture={() => setScriptureIndex((i) => i + 1)}
+        meditationSecondsLeft={meditationSecondsLeft}
+        onStartMeditation={handleStartMeditation}
+        keepAwake={keepAwake}
+        wakeLockSupported={wakeLockSupported}
+        onToggleKeepAwake={() => setKeepAwake((k) => !k)}
+      />
+    </main>
+  );
+}
+
+export default App;
