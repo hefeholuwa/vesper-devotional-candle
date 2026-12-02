@@ -22,7 +22,11 @@ export type RoomMood = 'midnight' | 'hearth' | 'dawn';
 
 export type ChimeIntervalMinutes = 0 | 5 | 10 | 15;
 
-export type ScriptureTheme = 'peace' | 'comfort' | 'gratitude' | 'night';
+export type ScriptureTheme = 'peace' | 'comfort' | 'gratitude' | 'night' | 'custom';
+
+export type BibleTranslation = 'ESV' | 'KJV' | 'NKJV' | 'NLT' | 'AMP' | 'MSG' | 'WEB';
+
+export type ScripturePaceMinutes = 0 | 2 | 5 | 10;
 
 export interface CandleVariation {
   id: CandleColorId;
@@ -39,6 +43,11 @@ export interface ScripturePassage {
   theme: ScriptureTheme;
   reference: string;
   text: string;
+  bookId: number;
+  chapter: number;
+  verseStart: number;
+  verseEnd?: number;
+  reflection?: string;
 }
 
 export interface VigilHistoryItem {
@@ -65,4 +74,7 @@ export interface VigilState {
   audioEnabled: boolean;
   dedication: string;
   scriptureTheme: ScriptureTheme;
+  bibleTranslation: BibleTranslation;
+  scripturePace: ScripturePaceMinutes;
+  customVerses: string[];
 }

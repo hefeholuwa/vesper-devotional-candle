@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Volume2,
@@ -12,19 +12,21 @@ import {
   History,
 } from 'lucide-react';
 import {
+  BibleTranslation,
   ChimeIntervalMinutes,
   PlatformSurface,
   RoomMood,
+  ScripturePaceMinutes,
   ScriptureTheme,
   SoundEnvironment,
   VigilHistoryItem,
 } from '../types/devotional';
 import {
   CANDLE_VARIATIONS,
-  SCRIPTURE_PASSAGES,
   SCRIPTURE_THEMES,
   SOUND_ENVIRONMENTS,
 } from '../data/candles';
+import { BIBLE_TRANSLATIONS, parseScriptureReference } from '../services/bibleApi';
 
 interface SanctuarySheetProps {
   isOpen: boolean;
@@ -49,8 +51,16 @@ interface SanctuarySheetProps {
   onToggleScripture: () => void;
   scriptureTheme: ScriptureTheme;
   onSelectScriptureTheme: (theme: ScriptureTheme) => void;
-  scriptureIndex: number;
   onNextScripture: () => void;
+  bibleTranslation: BibleTranslation;
+  onSelectTranslation: (translation: BibleTranslation) => void;
+  scripturePace: ScripturePaceMinutes;
+  onSelectScripturePace: (pace: ScripturePaceMinutes) => void;
+  customVerses: string[];
+  onAddCustomVerse: (ref: string) => void;
+  onRemoveCustomVerse: (ref: string) => void;
+  activeScriptureText: string;
+  activeScriptureRef: string;
   meditationSecondsLeft: number | null;
   onStartMeditation: (minutes: number | null) => void;
   keepAwake: boolean;
@@ -85,8 +95,16 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   onToggleScripture,
   scriptureTheme,
   onSelectScriptureTheme,
-  scriptureIndex,
   onNextScripture,
+  bibleTranslation,
+  onSelectTranslation,
+  scripturePace,
+  onSelectScripturePace,
+  customVerses,
+  onAddCustomVerse,
+  onRemoveCustomVerse,
+  activeScriptureText,
+  activeScriptureRef,
   meditationSecondsLeft,
   onStartMeditation,
   keepAwake,
@@ -97,11 +115,24 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   history,
   onClearHistory,
 }) => {
+  const [refDraft, setRefDraft] = useState('');
+  const [refError, setRefError] = useState('');
+
   if (!isOpen) return null;
 
-  const themedPassages = SCRIPTURE_PASSAGES.filter((p) => p.theme === scriptureTheme);
-  const currentScripture =
-    themedPassages[scriptureIndex % themedPassages.length] || SCRIPTURE_PASSAGES[0];
+  const handleAddReference = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = refDraft.trim();
+    if (!trimmed) return;
+    const parsed = parseScriptureReference(trimmed);
+    if (!parsed) {
+      setRefError('Try a reference like Psalm 23:1-3 or Romans 8:28.');
+      return;
+    }
+    setRefError('');
+    setRefDraft('');
+    onAddCustomVerse(parsed.normalizedRef);
+  };
 
   return (
     <div
@@ -207,7 +238,9 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
             {showScripture && (
               <>
                 <div className="chip-row">
-                  {SCRIPTURE_THEMES.map((t) => (
+                  {SCRIPTURE_THEMES.filter(
+                    (t) => t.id !== 'custom' || customVerses.length > 0,
+                  ).map((t) => (
                     <button
                       key={t.id}
                       type="button"
@@ -219,16 +252,88 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
                     </button>
                   ))}
                 </div>
+
+                <span className="muted-label" style={{ marginTop: '0.35rem' }}>
+                  Translation
+                </span>
+                <div className="chip-row">
+                  {BIBLE_TRANSLATIONS.map((tr) => (
+                    <button
+                      key={tr.code}
+                      type="button"
+                      className={`mini-chip ${bibleTranslation === tr.code ? 'is-selected' : ''}`}
+                      aria-pressed={bibleTranslation === tr.code}
+                      onClick={() => onSelectTranslation(tr.code)}
+                    >
+                      {tr.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="muted-label" style={{ marginTop: '0.35rem' }}>
+                  Meditative Auto-Advance
+                </span>
+                <div className="chip-row">
+                  {([0, 2, 5, 10] as ScripturePaceMinutes[]).map((pace) => (
+                    <button
+                      key={pace}
+                      type="button"
+                      className={`mini-chip ${scripturePace === pace ? 'is-selected' : ''}`}
+                      aria-pressed={scripturePace === pace}
+                      onClick={() => onSelectScripturePace(pace)}
+                    >
+                      {pace === 0 ? 'Manual' : `Every ${pace}m`}
+                    </button>
+                  ))}
+                </div>
+
+                <form className="scripture-pin-form" onSubmit={handleAddReference}>
+                  <input
+                    type="text"
+                    value={refDraft}
+                    onChange={(e) => {
+                      setRefDraft(e.target.value);
+                      if (refError) setRefError('');
+                    }}
+                    placeholder="Add verse or range (e.g. Psalm 23:1-3)"
+                    className="dedication-input"
+                    aria-label="Add custom scripture verse or range"
+                  />
+                  <button type="submit" className="mini-chip is-selected">
+                    Add
+                  </button>
+                </form>
+                {refError && <p className="field-error">{refError}</p>}
+
+                {customVerses.length > 0 && (
+                  <div className="chip-row">
+                    {customVerses.map((ref) => (
+                      <button
+                        key={ref}
+                        type="button"
+                        className="mini-chip is-selected"
+                        onClick={() => onRemoveCustomVerse(ref)}
+                        aria-label={`Remove ${ref}`}
+                        title="Click to remove"
+                      >
+                        {ref} ×
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="scripture-preview">
-                  <p className="scripture-text">“{currentScripture.text}”</p>
+                  <p className="scripture-text">“{activeScriptureText}”</p>
                   <div className="scripture-foot">
-                    <span>{currentScripture.reference}</span>
+                    <span>
+                      {activeScriptureRef} · {bibleTranslation}
+                    </span>
                     <button
                       type="button"
                       className="text-action"
                       onClick={onNextScripture}
                     >
-                      Next passage
+                      Next verse
                     </button>
                   </div>
                 </div>

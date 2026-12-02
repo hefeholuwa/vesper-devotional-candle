@@ -19,6 +19,9 @@ export const DEFAULT_VIGIL_STATE: VigilState = {
   audioEnabled: false,
   dedication: '',
   scriptureTheme: 'peace',
+  bibleTranslation: 'ESV',
+  scripturePace: 0,
+  customVerses: [],
 };
 
 export function computeBurnProgress(
@@ -60,19 +63,34 @@ export function reconcileLoadedVigil(
   state: VigilState,
   now: number = Date.now(),
 ): VigilState {
-  if (!state.isLit || !state.litAt) {
-    return state;
+  const normalizedTranslation =
+    (state.bibleTranslation as string) === 'NIV' ? 'ESV' : state.bibleTranslation;
+  const legacyRef = (state as VigilState & { customScriptureRef?: string }).customScriptureRef;
+  const customVerses = Array.isArray(state.customVerses)
+    ? state.customVerses
+    : legacyRef && legacyRef.trim()
+      ? [legacyRef.trim()]
+      : [];
+
+  const baseState: VigilState = {
+    ...state,
+    bibleTranslation: normalizedTranslation,
+    customVerses,
+  };
+
+  if (!baseState.isLit || !baseState.litAt) {
+    return baseState;
   }
-  const endTime = state.litAt + state.durationMinutes * 60 * 1000;
+  const endTime = baseState.litAt + baseState.durationMinutes * 60 * 1000;
   if (now >= endTime) {
     return {
-      ...state,
+      ...baseState,
       isLit: false,
       litAt: null,
       completedAt: endTime,
     };
   }
-  return state;
+  return baseState;
 }
 
 export function loadVigilState(): VigilState {

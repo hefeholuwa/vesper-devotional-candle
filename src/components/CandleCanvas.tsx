@@ -544,8 +544,8 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
 };
 
 function getCandleGeometry(canvasHeight: number, burnProgress: number) {
-  const baseY = canvasHeight * 0.57;
-  const maxCandleHeight = Math.min(232, Math.max(148, canvasHeight * 0.31));
+  const baseY = canvasHeight * 0.51;
+  const maxCandleHeight = Math.min(205, Math.max(135, canvasHeight * 0.26));
   const minCandleHeight = 44;
   const clamped = Math.max(0, Math.min(1, burnProgress));
   const currentHeight = maxCandleHeight - clamped * (maxCandleHeight - minCandleHeight);

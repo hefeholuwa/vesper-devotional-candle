@@ -9,6 +9,7 @@ import {
   Clock,
   Maximize2,
   Minimize2,
+  BookOpen,
 } from 'lucide-react';
 import { CandleCanvas } from './components/CandleCanvas';
 import { SanctuarySheet } from './components/SanctuarySheet';
@@ -16,14 +17,21 @@ import { WelcomeOverlay } from './components/WelcomeOverlay';
 import { sanctuaryAudio } from './audio/sanctuaryAudio';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
+  VerseStep,
+  expandReferenceToVerseSteps,
+  fetchScripturePassage,
+} from './services/bibleApi';
+import {
   BURN_DURATIONS,
   CANDLE_VARIATIONS,
   SCRIPTURE_PASSAGES,
   formatDurationLabel,
 } from './data/candles';
 import {
+  BibleTranslation,
   BurnDurationMinutes,
   CandleColorId,
+  ScripturePaceMinutes,
   ScriptureTheme,
   SoundEnvironment,
   VigilHistoryItem,
@@ -281,11 +289,77 @@ export function App() {
   const meditationSecondsLeft =
     meditationEndAt !== null ? Math.max(0, Math.ceil((meditationEndAt - now) / 1000)) : null;
 
-  const themedPassages = SCRIPTURE_PASSAGES.filter(
-    (p) => p.theme === vigil.scriptureTheme,
+  const customSteps: VerseStep[] = vigil.customVerses.flatMap((ref) =>
+    expandReferenceToVerseSteps(ref),
   );
-  const currentScripture =
-    themedPassages[scriptureIndex % themedPassages.length] || SCRIPTURE_PASSAGES[0];
+
+  const curatedSteps: VerseStep[] = SCRIPTURE_PASSAGES.filter(
+    (p) => p.theme === (vigil.scriptureTheme === 'custom' ? 'peace' : vigil.scriptureTheme),
+  ).flatMap((p) => {
+    const end = p.verseEnd ?? p.verseStart;
+    const steps: VerseStep[] = [];
+    for (let v = p.verseStart; v <= end; v++) {
+      const bookName = p.reference.replace(/\s+\d+:.*$/, '');
+      steps.push({
+        bookId: p.bookId,
+        chapter: p.chapter,
+        verse: v,
+        reference: `${bookName} ${p.chapter}:${v}`,
+        fallbackText: v === p.verseStart ? p.text : undefined,
+        reflection: p.reflection,
+      });
+    }
+    return steps;
+  });
+
+  const activeSteps =
+    vigil.scriptureTheme === 'custom' && customSteps.length > 0 ? customSteps : curatedSteps;
+  const currentStep = activeSteps[scriptureIndex % activeSteps.length];
+
+  const [liveVerseText, setLiveVerseText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showScripture && !isSheetOpen) return;
+    let cancelled = false;
+    setLiveVerseText(null);
+    void fetchScripturePassage(
+      vigil.bibleTranslation,
+      currentStep.bookId,
+      currentStep.chapter,
+      currentStep.verse,
+      currentStep.verse,
+    ).then((fetched) => {
+      if (!cancelled && fetched) {
+        setLiveVerseText(fetched);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    showScripture,
+    isSheetOpen,
+    vigil.bibleTranslation,
+    currentStep.bookId,
+    currentStep.chapter,
+    currentStep.verse,
+  ]);
+
+  useEffect(() => {
+    if (!showScripture || vigil.scripturePace <= 0) return;
+    const id = window.setInterval(
+      () => setScriptureIndex((i) => i + 1),
+      vigil.scripturePace * 60 * 1000,
+    );
+    return () => window.clearInterval(id);
+  }, [showScripture, vigil.scripturePace]);
+
+  const activeReference = currentStep.reference;
+  const activeReflection = currentStep.reflection;
+  const activeScriptureText =
+    liveVerseText ||
+    currentStep.fallbackText ||
+    'Rest in quiet contemplation of this verse.';
 
   const selectedCandle =
     CANDLE_VARIATIONS.find((c) => c.id === vigil.color) || CANDLE_VARIATIONS[0];
@@ -351,6 +425,17 @@ export function App() {
         </div>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className={`icon-btn ${showScripture ? 'is-active' : ''}`}
+            onClick={() => setShowScripture((s) => !s)}
+            aria-label={showScripture ? 'Hide meditative scripture' : 'Show meditative scripture'}
+            aria-pressed={showScripture}
+            title="Meditative scripture"
+          >
+            <BookOpen size={17} />
+          </button>
+
           <button
             type="button"
             className={`icon-btn ${vigil.audioEnabled && vigil.soundEnvironment !== 'silence' ? 'is-active' : ''}`}
@@ -421,10 +506,20 @@ export function App() {
         )}
 
         {showScripture && (
-          <div className="scripture-banner">
-            <p className="scripture-banner-text">“{currentScripture.text}”</p>
-            <span className="scripture-banner-ref">{currentScripture.reference}</span>
-          </div>
+          <button
+            key={`${activeReference}-${vigil.bibleTranslation}`}
+            type="button"
+            className="scripture-banner"
+            onClick={() => setScriptureIndex((i) => i + 1)}
+            title="Click for next meditative verse"
+            aria-label={`Scripture ${activeReference}, click for next verse`}
+          >
+            <p className="scripture-banner-text">“{activeScriptureText}”</p>
+            <span className="scripture-banner-ref">
+              {activeReference} · {vigil.bibleTranslation}
+            </span>
+            {activeReflection && <span className="scripture-reflection">{activeReflection}</span>}
+          </button>
         )}
 
         {meditationDone && (
@@ -574,8 +669,41 @@ export function App() {
           setScriptureIndex(0);
           setVigil((prev) => ({ ...prev, scriptureTheme }));
         }}
-        scriptureIndex={scriptureIndex}
         onNextScripture={() => setScriptureIndex((i) => i + 1)}
+        bibleTranslation={vigil.bibleTranslation}
+        onSelectTranslation={(bibleTranslation: BibleTranslation) =>
+          setVigil((prev) => ({ ...prev, bibleTranslation }))
+        }
+        scripturePace={vigil.scripturePace}
+        onSelectScripturePace={(scripturePace: ScripturePaceMinutes) =>
+          setVigil((prev) => ({ ...prev, scripturePace }))
+        }
+        customVerses={vigil.customVerses}
+        onAddCustomVerse={(ref: string) => {
+          setScriptureIndex(0);
+          setVigil((prev) => ({
+            ...prev,
+            scriptureTheme: 'custom',
+            customVerses: prev.customVerses.includes(ref)
+              ? prev.customVerses
+              : [...prev.customVerses, ref],
+          }));
+        }}
+        onRemoveCustomVerse={(ref: string) =>
+          setVigil((prev) => {
+            const next = prev.customVerses.filter((v) => v !== ref);
+            return {
+              ...prev,
+              customVerses: next,
+              scriptureTheme:
+                next.length === 0 && prev.scriptureTheme === 'custom'
+                  ? 'peace'
+                  : prev.scriptureTheme,
+            };
+          })
+        }
+        activeScriptureText={activeScriptureText}
+        activeScriptureRef={activeReference}
         meditationSecondsLeft={meditationSecondsLeft}
         onStartMeditation={handleStartMeditation}
         keepAwake={keepAwake}
