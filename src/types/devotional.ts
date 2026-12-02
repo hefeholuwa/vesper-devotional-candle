@@ -18,6 +18,8 @@ export type SoundEnvironment =
 
 export type PlatformSurface = 'stone' | 'wood';
 
+export type ScriptureTheme = 'peace' | 'comfort' | 'gratitude' | 'night';
+
 export interface CandleVariation {
   id: CandleColorId;
   name: string;
@@ -30,6 +32,7 @@ export interface CandleVariation {
 }
 
 export interface ScripturePassage {
+  theme: ScriptureTheme;
   reference: string;
   text: string;
 }
@@ -45,4 +48,6 @@ export interface VigilState {
   soundEnvironment: SoundEnvironment;
   volume: number; // 0 to 1
   audioEnabled: boolean;
+  dedication: string;
+  scriptureTheme: ScriptureTheme;
 }

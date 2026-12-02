@@ -2,6 +2,7 @@ import {
   BurnDurationMinutes,
   CandleVariation,
   ScripturePassage,
+  ScriptureTheme,
   SoundEnvironment,
 } from '../types/devotional';
 
@@ -86,29 +87,72 @@ export const SOUND_ENVIRONMENTS: { id: SoundEnvironment; label: string }[] = [
   { id: 'crackle', label: 'Gentle Fire Crackling' },
 ];
 
+export const SCRIPTURE_THEMES: { id: ScriptureTheme; label: string }[] = [
+  { id: 'peace', label: 'Peace' },
+  { id: 'comfort', label: 'Comfort in Grief' },
+  { id: 'gratitude', label: 'Gratitude' },
+  { id: 'night', label: 'Night Watch' },
+];
+
 export const SCRIPTURE_PASSAGES: ScripturePassage[] = [
   {
+    theme: 'peace',
     reference: 'Psalm 46:10',
     text: 'Be still, and know that I am God.',
   },
   {
-    reference: 'John 1:5',
-    text: 'The light shines in the darkness, and the darkness has not overcome it.',
-  },
-  {
-    reference: 'Psalm 119:105',
-    text: 'Your word is a lamp to my feet and a light to my path.',
-  },
-  {
+    theme: 'peace',
     reference: 'Philippians 4:7',
     text: 'And the peace of God, which transcends all understanding, will guard your hearts and your minds.',
   },
   {
+    theme: 'peace',
+    reference: 'John 14:27',
+    text: 'Peace I leave with you; my peace I give you. Do not let your hearts be troubled and do not be afraid.',
+  },
+  {
+    theme: 'comfort',
+    reference: 'Matthew 11:28',
+    text: 'Come to me, all you who are weary and burdened, and I will give you rest.',
+  },
+  {
+    theme: 'comfort',
+    reference: 'Psalm 34:18',
+    text: 'The Lord is close to the brokenhearted and saves those who are crushed in spirit.',
+  },
+  {
+    theme: 'comfort',
     reference: 'Psalm 23:1–3',
     text: 'The Lord is my shepherd; I shall not want. He restores my soul.',
   },
   {
-    reference: 'Matthew 11:28',
-    text: 'Come to me, all you who are weary and burdened, and I will give you rest.',
+    theme: 'gratitude',
+    reference: 'Psalm 118:24',
+    text: 'This is the day the Lord has made; let us rejoice and be glad in it.',
+  },
+  {
+    theme: 'gratitude',
+    reference: '1 Thessalonians 5:18',
+    text: 'Give thanks in all circumstances; for this is God’s will for you.',
+  },
+  {
+    theme: 'gratitude',
+    reference: 'James 1:17',
+    text: 'Every good and perfect gift is from above, coming down from the Father of the heavenly lights.',
+  },
+  {
+    theme: 'night',
+    reference: 'John 1:5',
+    text: 'The light shines in the darkness, and the darkness has not overcome it.',
+  },
+  {
+    theme: 'night',
+    reference: 'Psalm 4:8',
+    text: 'In peace I will lie down and sleep, for you alone, Lord, make me dwell in safety.',
+  },
+  {
+    theme: 'night',
+    reference: 'Psalm 119:105',
+    text: 'Your word is a lamp to my feet and a light to my path.',
   },
 ];

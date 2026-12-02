@@ -23,6 +23,7 @@ import {
 import {
   BurnDurationMinutes,
   CandleColorId,
+  ScriptureTheme,
   SoundEnvironment,
   VigilState,
 } from './types/devotional';
@@ -105,11 +106,14 @@ export function App() {
       if (meditationEndAt !== null && current >= meditationEndAt) {
         setMeditationEndAt(null);
         setMeditationDone(true);
+        if (vigil.audioEnabled) {
+          sanctuaryAudio.playBellChime();
+        }
       }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [vigil.isLit, vigil.litAt, vigil.durationMinutes, meditationEndAt]);
+  }, [vigil.isLit, vigil.litAt, vigil.durationMinutes, vigil.audioEnabled, meditationEndAt]);
 
   const handleDismissWelcome = () => {
     try {
@@ -129,7 +133,6 @@ export function App() {
         await document.exitFullscreen();
         setIsQuietMode(false);
       } else {
-        // Graceful fallback (e.g., iOS Safari)
         setIsQuietMode((q) => !q);
       }
     } catch {
@@ -225,8 +228,11 @@ export function App() {
   const meditationSecondsLeft =
     meditationEndAt !== null ? Math.max(0, Math.ceil((meditationEndAt - now) / 1000)) : null;
 
+  const themedPassages = SCRIPTURE_PASSAGES.filter(
+    (p) => p.theme === vigil.scriptureTheme,
+  );
   const currentScripture =
-    SCRIPTURE_PASSAGES[scriptureIndex % SCRIPTURE_PASSAGES.length];
+    themedPassages[scriptureIndex % themedPassages.length] || SCRIPTURE_PASSAGES[0];
 
   return (
     <main
@@ -336,6 +342,10 @@ export function App() {
 
       {/* Bottom Sanctuary Controls */}
       <footer className="sanctuary-footer">
+        {vigil.dedication.trim() && (
+          <p className="dedication-etch">“{vigil.dedication.trim()}”</p>
+        )}
+
         {showScripture && (
           <div className="scripture-banner">
             <p className="scripture-banner-text">“{currentScripture.text}”</p>
@@ -428,6 +438,11 @@ export function App() {
         }
         showScripture={showScripture}
         onToggleScripture={() => setShowScripture((s) => !s)}
+        scriptureTheme={vigil.scriptureTheme}
+        onSelectScriptureTheme={(scriptureTheme: ScriptureTheme) => {
+          setScriptureIndex(0);
+          setVigil((prev) => ({ ...prev, scriptureTheme }));
+        }}
         scriptureIndex={scriptureIndex}
         onNextScripture={() => setScriptureIndex((i) => i + 1)}
         meditationSecondsLeft={meditationSecondsLeft}
@@ -435,6 +450,10 @@ export function App() {
         keepAwake={keepAwake}
         wakeLockSupported={wakeLockSupported}
         onToggleKeepAwake={() => setKeepAwake((k) => !k)}
+        dedication={vigil.dedication}
+        onChangeDedication={(dedication) =>
+          setVigil((prev) => ({ ...prev, dedication }))
+        }
       />
     </main>
   );

@@ -1,7 +1,7 @@
 import React from 'react';
-import { X, Volume2, VolumeX, BookOpen, Timer, Eye, Sun } from 'lucide-react';
-import { PlatformSurface, SoundEnvironment } from '../types/devotional';
-import { SCRIPTURE_PASSAGES, SOUND_ENVIRONMENTS } from '../data/candles';
+import { X, Volume2, VolumeX, BookOpen, Timer, Eye, Sun, Heart } from 'lucide-react';
+import { PlatformSurface, ScriptureTheme, SoundEnvironment } from '../types/devotional';
+import { SCRIPTURE_PASSAGES, SCRIPTURE_THEMES, SOUND_ENVIRONMENTS } from '../data/candles';
 
 interface SanctuarySheetProps {
   isOpen: boolean;
@@ -18,6 +18,8 @@ interface SanctuarySheetProps {
   onToggleShowTimer: () => void;
   showScripture: boolean;
   onToggleScripture: () => void;
+  scriptureTheme: ScriptureTheme;
+  onSelectScriptureTheme: (theme: ScriptureTheme) => void;
   scriptureIndex: number;
   onNextScripture: () => void;
   meditationSecondsLeft: number | null;
@@ -25,6 +27,8 @@ interface SanctuarySheetProps {
   keepAwake: boolean;
   wakeLockSupported: boolean;
   onToggleKeepAwake: () => void;
+  dedication: string;
+  onChangeDedication: (value: string) => void;
 }
 
 export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
@@ -42,6 +46,8 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   onToggleShowTimer,
   showScripture,
   onToggleScripture,
+  scriptureTheme,
+  onSelectScriptureTheme,
   scriptureIndex,
   onNextScripture,
   meditationSecondsLeft,
@@ -49,11 +55,14 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
   keepAwake,
   wakeLockSupported,
   onToggleKeepAwake,
+  dedication,
+  onChangeDedication,
 }) => {
   if (!isOpen) return null;
 
+  const themedPassages = SCRIPTURE_PASSAGES.filter((p) => p.theme === scriptureTheme);
   const currentScripture =
-    SCRIPTURE_PASSAGES[scriptureIndex % SCRIPTURE_PASSAGES.length];
+    themedPassages[scriptureIndex % themedPassages.length] || SCRIPTURE_PASSAGES[0];
 
   return (
     <div
@@ -123,7 +132,23 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
             </div>
           </section>
 
-          {/* Optional Prayer & Meditation */}
+          {/* Optional Private Dedication */}
+          <section className="sheet-section">
+            <label htmlFor="dedication-input" className="section-label">
+              <Heart size={14} /> Private Dedication (Optional)
+            </label>
+            <input
+              id="dedication-input"
+              type="text"
+              maxLength={80}
+              placeholder="A name, memory, or quiet intention..."
+              value={dedication}
+              onChange={(e) => onChangeDedication(e.target.value)}
+              className="dedication-input"
+            />
+          </section>
+
+          {/* Optional Scripture Passages */}
           <section className="sheet-section">
             <div className="section-row">
               <span className="section-label">
@@ -138,22 +163,37 @@ export const SanctuarySheet: React.FC<SanctuarySheetProps> = ({
               </button>
             </div>
             {showScripture && (
-              <div className="scripture-preview">
-                <p className="scripture-text">“{currentScripture.text}”</p>
-                <div className="scripture-foot">
-                  <span>{currentScripture.reference}</span>
-                  <button
-                    type="button"
-                    className="text-action"
-                    onClick={onNextScripture}
-                  >
-                    Next passage
-                  </button>
+              <>
+                <div className="chip-row">
+                  {SCRIPTURE_THEMES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`mini-chip ${scriptureTheme === t.id ? 'is-selected' : ''}`}
+                      onClick={() => onSelectScriptureTheme(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
-              </div>
+                <div className="scripture-preview">
+                  <p className="scripture-text">“{currentScripture.text}”</p>
+                  <div className="scripture-foot">
+                    <span>{currentScripture.reference}</span>
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={onNextScripture}
+                    >
+                      Next passage
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </section>
 
+          {/* Prayer & Meditation Timer */}
           <section className="sheet-section">
             <div className="section-row">
               <span className="section-label">

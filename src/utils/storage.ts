@@ -13,6 +13,8 @@ export const DEFAULT_VIGIL_STATE: VigilState = {
   soundEnvironment: 'silence',
   volume: 0.65,
   audioEnabled: false,
+  dedication: '',
+  scriptureTheme: 'peace',
 };
 
 export function computeBurnProgress(

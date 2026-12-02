@@ -310,6 +310,30 @@ class SanctuaryAudioEngine {
 
     this.scheduleGenerators();
   }
+
+  public playBellChime(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const partials = [
+      { freq: 528, amp: 0.16, decay: 3.4 },
+      { freq: 792, amp: 0.06, decay: 2.6 },
+      { freq: 1056, amp: 0.03, decay: 2.0 },
+    ];
+    partials.forEach((p) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = p.freq;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(p.amp, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+      osc.connect(gain);
+      gain.connect(this.masterGain!);
+      osc.start(now);
+      osc.stop(now + p.decay + 0.1);
+    });
+  }
 }
 
 export const sanctuaryAudio = new SanctuaryAudioEngine();

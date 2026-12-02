@@ -68,6 +68,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     emberGlow: 0,
     windTarget: 0,
     windCurrent: 0,
+    tiltWind: 0,
     smoke: [] as SmokeParticle[],
     motes: [] as DustMote[],
   });
@@ -163,6 +164,14 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
 
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      if (typeof e.gamma === 'number') {
+        const clamped = Math.max(-35, Math.min(35, e.gamma));
+        stateRef.current.tiltWind = -(clamped / 35) * 7.5;
+      }
+    };
+    window.addEventListener('deviceorientation', handleOrientation);
+
     const render = (now: number) => {
       // Throttle animation work when tab is hidden to save battery
       if (document.hidden) {
@@ -186,7 +195,8 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
       }
 
       s.windTarget *= Math.pow(0.08, dt);
-      s.windCurrent += (s.windTarget - s.windCurrent) * Math.min(1, dt * 7.5);
+      const combinedWind = s.windTarget + s.tiltWind;
+      s.windCurrent += (combinedWind - s.windCurrent) * Math.min(1, dt * 7.5);
       s.emberGlow = Math.max(0, s.emberGlow - dt * 0.28);
 
       ctx.clearRect(0, 0, w, h);
@@ -293,22 +303,42 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
         ctx.fill();
       }
 
-      // Stage 1-2 Ignition: Warm matchlight approaching wick
-      if (s.isLit && s.ignition > 0.02 && s.ignition < 0.58) {
-        const sparkAlpha =
-          s.ignition < 0.28
-            ? s.ignition / 0.28
-            : Math.max(0, 1 - (s.ignition - 0.28) / 0.3);
-        const sparkX = wickTipX + (1 - Math.min(1, s.ignition / 0.35)) * 18;
-        const sparkY = wickTipY - (1 - Math.min(1, s.ignition / 0.35)) * 10;
-        const sparkGrad = ctx.createRadialGradient(sparkX, sparkY, 0.5, sparkX, sparkY, 15);
-        sparkGrad.addColorStop(0, `rgba(255, 232, 175, ${sparkAlpha * 0.95})`);
-        sparkGrad.addColorStop(0.5, `rgba(255, 140, 45, ${sparkAlpha * 0.5})`);
-        sparkGrad.addColorStop(1, 'rgba(255, 100, 20, 0)');
-        ctx.fillStyle = sparkGrad;
+      // Stage 1-2 Ignition: Wooden matchstick gliding in, lighting wick, and withdrawing
+      if (s.isLit && s.ignition > 0.01 && s.ignition < 0.62) {
+        const approach = Math.min(1, s.ignition / 0.32);
+        const retreat = s.ignition > 0.36 ? (s.ignition - 0.36) / 0.26 : 0;
+        const alpha = s.ignition < 0.12 ? s.ignition / 0.12 : Math.max(0, 1 - retreat);
+
+        const headX = wickTipX + (1 - approach) * 44 + retreat * 36;
+        const headY = wickTipY - (1 - approach) * 16 - retreat * 10;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // Slender wooden matchstick
+        ctx.strokeStyle = '#8E6A47';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(sparkX, sparkY, 15, 0, Math.PI * 2);
+        ctx.moveTo(headX, headY);
+        ctx.lineTo(headX + 56, headY + 18);
+        ctx.stroke();
+
+        // Charred match head
+        ctx.fillStyle = '#2B1B15';
+        ctx.beginPath();
+        ctx.arc(headX, headY, 2.8, 0, Math.PI * 2);
         ctx.fill();
+
+        // Match flame
+        const matchGlow = ctx.createRadialGradient(headX, headY - 5, 1, headX, headY - 5, 16);
+        matchGlow.addColorStop(0, 'rgba(255, 240, 185, 0.96)');
+        matchGlow.addColorStop(0.45, 'rgba(255, 150, 48, 0.6)');
+        matchGlow.addColorStop(1, 'rgba(255, 100, 20, 0)');
+        ctx.fillStyle = matchGlow;
+        ctx.beginPath();
+        ctx.arc(headX, headY - 5, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
 
@@ -369,6 +399,7 @@ export const CandleCanvas: React.FC<CandleCanvasProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      window.removeEventListener('deviceorientation', handleOrientation);
     };
   }, []);
 

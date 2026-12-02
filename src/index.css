@@ -584,3 +584,31 @@ body,
   }
 }
 
+.dedication-etch {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-style: italic;
+  color: rgba(244, 238, 228, 0.86);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+  text-align: center;
+  max-width: 28rem;
+}
+
+.dedication-input {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #0d0c0b;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  padding: 0.55rem 0.75rem;
+  outline: none;
+}
+
+.dedication-input:focus {
+  border-color: var(--border-warm);
+}
+
+
